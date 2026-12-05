@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { signToken } from '../../middleware/requireAuth.js';
+import { isAdminEmail } from '../../middleware/requireAdmin.js';
 import { issueOtp, verifyOtp } from '../../services/otpService.js';
 import { recordUserActivity } from '../../services/loginTracker.js';
 
@@ -14,8 +15,15 @@ import { recordUserActivity } from '../../services/loginTracker.js';
 
 const normaliseEmail = (email) => String(email).trim().toLowerCase();
 
+/** Strip sensitive fields before returning a user record in API responses. */
+export const sanitizeUser = (user) => {
+  if (!user) return user;
+  const { password_hash, ...safeUser } = user;
+  return safeUser;
+};
+
 const getCollegeForEmail = async (email) => {
-  if (email.includes('kruthin123')) return null; // Admin bypass
+  if (isAdminEmail(email)) return null; // Admin bypass (exact match only)
 
   const domain = email.split('@')[1];
   if (!domain) {

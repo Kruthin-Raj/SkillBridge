@@ -3,6 +3,7 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { isAdminEmail, requireAdmin } from '../../middleware/requireAdmin.js';
 import { getUserLastLogin } from '../../services/loginTracker.js';
 import {
   getAllCollegeRequests,
@@ -19,13 +20,6 @@ import {
 
 const router = Router();
 
-const requireAdmin = (req, res, next) => {
-  if (req.user?.email !== 'kruthin123@gmail.com') {
-    return next(ApiError.forbidden('Admin access only'));
-  }
-  next();
-};
-
 /** GET /api/admin/users - Get all users with last login and activity status (Admin only) */
 router.get(
   '/users',
@@ -38,7 +32,7 @@ router.get(
       { orderBy: 'created_at', ascending: false, limit: 250 }
     );
     // Exclude the admin from the management list
-    const filteredUsers = users.filter(u => u.email !== 'kruthin123@gmail.com');
+    const filteredUsers = users.filter((u) => !isAdminEmail(u.email));
 
     const enrichedUsers = filteredUsers.map((u) => {
       const lastLogin = getUserLastLogin(u);

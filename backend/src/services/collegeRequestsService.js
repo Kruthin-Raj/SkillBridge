@@ -137,7 +137,7 @@ export async function getAllCollegeRequests() {
  * 2. Updates request status to 'approved'
  * 3. Dispatches automated congratulations email to the student
  */
-export async function approveCollegeRequest(requestId, adminEmail = 'kruthin123@gmail.com') {
+export async function approveCollegeRequest(requestId, adminEmail = env.adminEmail || '') {
   const requests = await getAllCollegeRequests();
   const reqItem = requests.find((r) => r.id === requestId);
   if (!reqItem) {

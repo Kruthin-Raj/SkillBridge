@@ -68,8 +68,10 @@ router.get(
       if (type === 'all' || type === 'users') {
         let userQuery = supabase
           .from(TABLES.users)
-          .select('id, full_name, bio, avatar_url, skills_offered, skills_wanted, rating_average, rating_count, college_id, created_at')
-          .neq('email', 'kruthin123@gmail.com');
+          .select('id, full_name, bio, avatar_url, skills_offered, skills_wanted, rating_average, rating_count, college_id, created_at');
+        if (env.adminEmail) {
+          userQuery = userQuery.neq('email', env.adminEmail);
+        }
 
         if (userCollegeId) {
           userQuery = userQuery.eq('college_id', userCollegeId);

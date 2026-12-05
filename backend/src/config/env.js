@@ -24,6 +24,7 @@ export const env = {
 
   jwtSecret: process.env.JWT_SECRET || 'dev-only-insecure-secret-change-me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
 
 
   otp: {
@@ -68,6 +69,10 @@ export function assertConfig() {
   }
   if (env.mail.driver === 'console') {
     problems.push('MAIL_DRIVER=console - OTPs are printed to this terminal instead of emailed.');
+  }
+
+  if (!env.adminEmail) {
+    console.warn('[config] ADMIN_EMAIL is unset - admin endpoints are disabled until configured.');
   }
 
   if (!problems.length) return;
