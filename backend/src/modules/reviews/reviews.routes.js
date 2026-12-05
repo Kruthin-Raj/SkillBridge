@@ -4,6 +4,7 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { getAcceptedParticipantIds } from '../../utils/listingParticipants.js';
 
 /**
  * Express API routes for reviews module.
@@ -66,6 +67,15 @@ router.post(
     if (!listing) throw ApiError.notFound('Listing not found');
     if (listing.status !== 'completed') {
       throw ApiError.conflict('You can only review a listing that is marked completed');
+    }
+
+    const acceptedIds = await getAcceptedParticipantIds(listing);
+    const isParticipant = (uid) => listing.owner_id === uid || acceptedIds.has(uid);
+    if (!isParticipant(req.user.id)) {
+      throw ApiError.forbidden('Only participants in this listing can submit a review');
+    }
+    if (!isParticipant(payload.reviewee_id)) {
+      throw ApiError.badRequest('You can only review another participant of this listing');
     }
 
     const existing = await db.findOne(TABLES.reviews, {

@@ -6,6 +6,7 @@ import { env } from '../../config/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { sanitizeUser } from '../auth/auth.service.js';
 
 /**
  * Express API routes for users module.
@@ -134,7 +135,7 @@ router.patch(
       }
     }
     if (!user) throw ApiError.notFound('User not found');
-    res.json({ user });
+    res.json({ user: sanitizeUser(user) });
   })
 );
 
@@ -146,7 +147,7 @@ router.patch(
     const { avatar_url } = avatarSchema.parse(req.body);
     const user = await db.update(TABLES.users, { id: req.user.id }, { avatar_url });
     if (!user) throw ApiError.notFound('User not found');
-    res.json({ user });
+    res.json({ user: sanitizeUser(user) });
   })
 );
 
