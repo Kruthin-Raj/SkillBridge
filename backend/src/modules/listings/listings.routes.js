@@ -4,6 +4,7 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { assertListingParticipant } from '../../utils/listingParticipants.js';
 
 /**
  * Express API routes for listings module.
@@ -353,10 +354,14 @@ const settlementsStore = new Map();
 /** GET /api/listings/:id/settlement - real-time campus settlement state */
 router.get(
   '/:id/settlement',
+  requireAuth,
   asyncHandler(async (req, res) => {
     const listingId = req.params.id;
-    const listing = await db.findOne(TABLES.listings, { id: listingId });
-    if (!listing) throw ApiError.notFound('Listing not found');
+    const { listing } = await assertListingParticipant(
+      listingId,
+      req.user.id,
+      'Only listing participants can view settlement status'
+    );
 
     if (settlementsStore.has(listingId)) {
       return res.json({ settlement: settlementsStore.get(listingId) });
@@ -419,6 +424,12 @@ router.patch(
   asyncHandler(async (req, res) => {
     const listingId = req.params.id;
     const patch = settlementPatchSchema.parse(req.body);
+
+    await assertListingParticipant(
+      listingId,
+      req.user.id,
+      'Only listing participants can update settlement status'
+    );
 
     const prev = settlementsStore.get(listingId) || {
       status: 'pending',
