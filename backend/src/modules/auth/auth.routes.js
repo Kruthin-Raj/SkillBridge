@@ -2,7 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
-import { loginLimiter, otpLimiter } from '../../middleware/rateLimiter.js';
+import {
+  authIpFloodLimiter,
+  loginLimiter,
+  otpLimiter,
+  otpVerifyLimiter,
+} from '../../middleware/rateLimiter.js';
 import {
   getUserById,
   requestOtp,
@@ -51,6 +56,7 @@ const setPasswordSchema = z.object({
 /** POST /api/auth/request-otp - send a code for registration or password reset. */
 router.post(
   '/request-otp',
+  authIpFloodLimiter,
   otpLimiter,
   asyncHandler(async (req, res) => {
     const { email } = emailSchema.parse(req.body);
@@ -67,6 +73,7 @@ router.post(
 /** POST /api/auth/login - sign in with email + password. */
 router.post(
   '/login',
+  authIpFloodLimiter,
   loginLimiter,
   asyncHandler(async (req, res) => {
     const { email, password } = loginSchema.parse(req.body);
@@ -78,7 +85,8 @@ router.post(
 /** POST /api/auth/register - create account with email + password + OTP. */
 router.post(
   '/register',
-  otpLimiter,
+  authIpFloodLimiter,
+  otpVerifyLimiter,
   asyncHandler(async (req, res) => {
     const { email, password, code, roll_number } = registerSchema.parse(req.body);
     const { token, user } = await registerWithOtp(email, password, code, roll_number);
@@ -89,7 +97,8 @@ router.post(
 /** POST /api/auth/reset-password - verify OTP and set a new password. */
 router.post(
   '/reset-password',
-  otpLimiter,
+  authIpFloodLimiter,
+  otpVerifyLimiter,
   asyncHandler(async (req, res) => {
     const { email, code, password } = resetSchema.parse(req.body);
     const { token, user } = await resetPassword(email, code, password);
