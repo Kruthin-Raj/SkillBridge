@@ -2,12 +2,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { loginLimiter, otpLimiter } from '../../middleware/rateLimiter.js';
 import {
   getUserById,
   requestOtp,
   loginWithPassword,
   registerWithOtp,
   resetPassword,
+  sanitizeUser,
   setPassword,
 } from './auth.service.js';
 import { recordUserActivity } from '../../services/loginTracker.js';
@@ -49,6 +51,7 @@ const setPasswordSchema = z.object({
 /** POST /api/auth/request-otp - send a code for registration or password reset. */
 router.post(
   '/request-otp',
+  otpLimiter,
   asyncHandler(async (req, res) => {
     const { email } = emailSchema.parse(req.body);
     const result = await requestOtp(email);
@@ -64,30 +67,33 @@ router.post(
 /** POST /api/auth/login - sign in with email + password. */
 router.post(
   '/login',
+  loginLimiter,
   asyncHandler(async (req, res) => {
     const { email, password } = loginSchema.parse(req.body);
     const { token, user } = await loginWithPassword(email, password);
-    res.json({ token, user });
+    res.json({ token, user: sanitizeUser(user) });
   })
 );
 
 /** POST /api/auth/register - create account with email + password + OTP. */
 router.post(
   '/register',
+  otpLimiter,
   asyncHandler(async (req, res) => {
     const { email, password, code, roll_number } = registerSchema.parse(req.body);
     const { token, user } = await registerWithOtp(email, password, code, roll_number);
-    res.json({ token, user });
+    res.json({ token, user: sanitizeUser(user) });
   })
 );
 
 /** POST /api/auth/reset-password - verify OTP and set a new password. */
 router.post(
   '/reset-password',
+  otpLimiter,
   asyncHandler(async (req, res) => {
     const { email, code, password } = resetSchema.parse(req.body);
     const { token, user } = await resetPassword(email, code, password);
-    res.json({ token, user });
+    res.json({ token, user: sanitizeUser(user) });
   })
 );
 
@@ -110,7 +116,8 @@ router.get(
     // Record throttled user activity
     recordUserActivity(req.user.id).catch(() => {});
     const user = await getUserById(req.user.id);
-    res.json({ user, hasPassword: Boolean(user.password_hash) });
+    const hasPassword = Boolean(user.password_hash);
+    res.json({ user: sanitizeUser(user), hasPassword });
   })
 );
 

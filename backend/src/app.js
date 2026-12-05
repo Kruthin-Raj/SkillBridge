@@ -14,6 +14,8 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
 
 export function createApp() {
   const app = express();
+  // Trust the first reverse proxy (Vercel / Render) so rate limiters see the client IP.
+  app.set('trust proxy', 1);
 
   app.use(cors({ origin: env.corsOrigin, credentials: true }));
   app.use(express.json({ limit: '500kb' }));

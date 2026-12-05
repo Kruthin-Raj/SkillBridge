@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db, TABLES } from '../../db/index.js';
 import { supabase } from '../../db/supabase.js';
+import { env } from '../../config/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
@@ -69,8 +70,10 @@ router.get(
     try {
       let query = supabase
         .from(TABLES.users)
-        .select('*')
-        .neq('email', 'kruthin123@gmail.com');
+        .select('*');
+      if (env.adminEmail) {
+        query = query.neq('email', env.adminEmail);
+      }
         
       if (userCollegeId) {
         query = query.eq('college_id', userCollegeId);
