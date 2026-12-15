@@ -114,7 +114,7 @@ export default function WorkspaceChat({ listingId }) {
           </div>
         ) : (
           messages.map((msg) => {
-            const isMe = msg.sender.id === user.id;
+            const isMe = msg.sender?.id === user?.id;
             const text = msg.content || '';
 
             // Check if message is a payment notification

@@ -22,14 +22,18 @@ export function useLiveRefresh(callback, { intervalMs = 8000, enabled = true } =
 
     let isMounted = true;
     let lastRun = 0;
+    let inFlight = false;
     const minDebounceMs = 1500; // Prevent spamming server if multiple focus/visibility events trigger together
 
     const triggerRefresh = () => {
       const now = Date.now();
-      if (now - lastRun < minDebounceMs) return;
+      if (inFlight || now - lastRun < minDebounceMs) return;
       lastRun = now;
       if (isMounted && typeof savedCallback.current === 'function') {
-        savedCallback.current();
+        inFlight = true;
+        Promise.resolve(savedCallback.current()).finally(() => {
+          inFlight = false;
+        });
       }
     };
 

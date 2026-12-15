@@ -1,6 +1,12 @@
 import { ZodError } from 'zod';
 import { isDev } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
+import {
+  DOWNTIME_MESSAGE,
+  isHtmlOrDowntimeError,
+  isSensitiveDbText,
+  mapDbError,
+} from '../utils/dbError.js';
 
 /**
  * Express middleware for errorHandler.
@@ -14,14 +20,11 @@ export function notFound(req, _res, next) {
 
 const sanitizeErrorMessage = (text) => {
   if (!text || typeof text !== 'string') return text;
-  if (
-    /<[a-z][\s\S]*>/i.test(text) ||
-    text.includes('<!DOCTYPE') ||
-    text.includes('<html') ||
-    text.includes('<body') ||
-    /521|502|503|504|cloudflare|web server is down/i.test(text)
-  ) {
-    return "Shhh... it's bedtime right now! 😴 I'm busy taking a quick nap, try again later.";
+  if (isHtmlOrDowntimeError(text)) {
+    return DOWNTIME_MESSAGE;
+  }
+  if (isSensitiveDbText(text)) {
+    return mapDbError({ message: text }).message;
   }
   return text;
 };

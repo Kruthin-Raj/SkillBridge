@@ -108,7 +108,7 @@ export default function Navbar() {
         <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-start">
           <div className="flex items-center gap-3">
             {user && (
-              <div ref={dropdownRef} className="relative z-50">
+              <div ref={dropdownRef} className="relative z-50 hidden md:block">
                 <button
                   type="button"
                   onClick={() => setDropdownOpen(!dropdownOpen)}
@@ -241,6 +241,19 @@ export default function Navbar() {
               <NavLink to="/dashboard" onClick={closeMobileMenu} className={linkClass}>
                 My Work &amp; Posts
               </NavLink>
+              <NavLink to="/profile" onClick={closeMobileMenu} className={`${linkClass} md:hidden`}>
+                My Profile
+              </NavLink>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileMenu();
+                  handleSignOut();
+                }}
+                className="md:hidden rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-500/10 transition"
+              >
+                Sign Out
+              </button>
 
               {/* Notification bell (Desktop only) */}
               <div className="hidden md:block">

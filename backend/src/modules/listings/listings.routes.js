@@ -181,6 +181,7 @@ router.get(
     listing.assigned_users = assigned_users;
 
     let hasReviewed = false;
+    let myExchange = null;
     if (userId) {
       if (listing.owner_id === userId) {
         isParticipant = true;
@@ -192,9 +193,26 @@ router.get(
       if (existingReview) {
         hasReviewed = true;
       }
+
+      if (listing.mode === 'exchange' && listing.owner_id !== userId) {
+        const existingExchange = await db.findOne(TABLES.exchanges, {
+          listing_id: listing.id,
+          proposer_id: userId,
+        });
+        if (existingExchange) {
+          myExchange = { id: existingExchange.id, status: existingExchange.status };
+        }
+      }
     }
 
-    res.json({ listing: { ...listing, is_participant: isParticipant, has_reviewed: hasReviewed } });
+    res.json({
+      listing: {
+        ...listing,
+        is_participant: isParticipant,
+        has_reviewed: hasReviewed,
+        my_exchange: myExchange,
+      },
+    });
   })
 );
 

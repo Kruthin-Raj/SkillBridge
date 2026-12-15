@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useAuth, isProfileIncomplete } from '../context/AuthContext';
 import PasswordInput from '../components/PasswordInput';
 import Logo from '../components/Logo';
 import RequestCollegeModal from '../components/RequestCollegeModal';
@@ -14,7 +14,7 @@ import RequestCollegeModal from '../components/RequestCollegeModal';
 // removed COLLEGE_DOMAIN
 
 export default function Register() {
-  const { requestOtp, register } = useAuth();
+  const { user, loading, requestOtp, register } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState('form'); // 'form' | 'otp'
@@ -36,6 +36,10 @@ export default function Register() {
     }
     return () => clearInterval(timer);
   }, [cooldown]);
+
+  if (!loading && user) {
+    return <Navigate to={isProfileIncomplete(user) ? '/profile/setup' : '/'} replace />;
+  }
 
   const handleSendOtp = async (event) => {
     event.preventDefault();

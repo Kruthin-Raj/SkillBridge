@@ -26,6 +26,12 @@ const editBidSchema = z.object({
   is_anonymous: z.boolean().optional(),
 });
 
+const isMissingAnonColumnError = (err) =>
+  err?.dbCode === '42703' ||
+  err?.dbCode === 'PGRST204' ||
+  Boolean(err?.rawMessage?.includes('is_anonymous')) ||
+  Boolean(err?.message?.includes('is_anonymous'));
+
 /** Helper to extract anonymity from column or legacy message prefix */
 const resolveBidAnon = (bid) => {
   if (typeof bid.is_anonymous === 'boolean') return bid.is_anonymous;
@@ -132,6 +138,7 @@ router.post(
         status: 'pending',
       });
     } catch (err) {
+      if (!isMissingAnonColumnError(err)) throw err;
       // Fallback if is_anonymous column does not exist yet in database
       const fallbackMessage = isAnon ? `[ANONYMOUS] ${payload.message}` : payload.message;
       bid = await db.insert(TABLES.bids, {
@@ -180,6 +187,7 @@ router.patch(
     try {
       updated = await db.update(TABLES.bids, { id: bid.id }, patch);
     } catch (err) {
+      if (!isMissingAnonColumnError(err)) throw err;
       // Fallback if is_anonymous column doesn't exist
       delete patch.is_anonymous;
       if (hasAnon) {

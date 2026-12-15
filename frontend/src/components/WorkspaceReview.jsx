@@ -41,13 +41,16 @@ export default function WorkspaceReview({ listingId, reviewee, onReviewSubmitted
     setError('');
 
     try {
-      await api.reviews.create({
+      const payload = {
         listing_id: listingId,
         reviewee_id: reviewee.id,
         rating,
-        comment,
-        image_url: imageUrl,
-      });
+        comment: comment.trim(),
+      };
+      if (imageUrl) {
+        payload.image_url = imageUrl;
+      }
+      await api.reviews.create(payload);
       setSubmitted(true);
       if (onReviewSubmitted) onReviewSubmitted();
     } catch (err) {
@@ -59,9 +62,9 @@ export default function WorkspaceReview({ listingId, reviewee, onReviewSubmitted
 
   if (submitted) {
     return (
-      <div className="card text-center bg-emerald-50 border-emerald-100">
-        <p className="text-emerald-700 font-medium">Review submitted successfully!</p>
-        <p className="text-sm text-emerald-600 mt-1">Thank you for your feedback.</p>
+      <div className="card text-center bg-emerald-500/10 border-emerald-500/30">
+        <p className="text-emerald-700 dark:text-emerald-300 font-medium">Review submitted successfully!</p>
+        <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">Thank you for your feedback.</p>
       </div>
     );
   }
@@ -69,7 +72,7 @@ export default function WorkspaceReview({ listingId, reviewee, onReviewSubmitted
   return (
     <div className="card">
       <h3 className="font-semibold text-cw-text-1 mb-3 border-b border-cw-border pb-2">
-        Review {reviewee.full_name}
+        Review {reviewee.full_name || 'Student'}
       </h3>
       
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -107,16 +110,35 @@ export default function WorkspaceReview({ listingId, reviewee, onReviewSubmitted
 
         <div>
           <label className="label">Photo (Optional)</label>
-          <div className="flex items-center gap-3 mt-1">
+          <div className="flex items-center gap-3 mt-1 flex-wrap">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               className="btn-ghost text-xs py-1.5 px-3 rounded-lg border border-cw-border"
             >
-              {uploading ? 'Processing...' : 'Upload Image'}
+              {uploading ? 'Processing...' : imageUrl ? 'Change Image' : 'Upload Image'}
             </button>
-            {imageUrl && <span className="text-xs font-medium text-emerald-600">Image attached ✓</span>}
+            {imageUrl && (
+              <div className="relative inline-block">
+                <img
+                  src={imageUrl}
+                  alt="Review preview"
+                  className="h-14 w-14 rounded-lg object-cover border border-cw-border"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageUrl('');
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-red-600"
+                  title="Remove image"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
             <input
               ref={fileInputRef}
               type="file"

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth, isProfileIncomplete } from '../context/AuthContext';
 import PasswordInput from '../components/PasswordInput';
 import ImageModal from '../components/ImageModal';
@@ -16,7 +16,7 @@ import { cleanErrorMessage } from '../lib/api';
 // removed COLLEGE_DOMAIN
 
 export default function Login() {
-  const { loginWithPassword } = useAuth();
+  const { user, loading, loginWithPassword } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -25,6 +25,10 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [fullscreenImage, setFullscreenImage] = useState(null);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+
+  if (!loading && user) {
+    return <Navigate to={isProfileIncomplete(user) ? '/profile/setup' : '/'} replace />;
+  }
 
   const handleSubmit = async (event) => {
     event.preventDefault();

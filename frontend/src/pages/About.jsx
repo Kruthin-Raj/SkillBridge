@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 /**
  * React page component for About view.
@@ -7,6 +8,8 @@ import { Link } from 'react-router-dom';
  */
 
 export default function About() {
+  const { user } = useAuth();
+
   const PILLARS = [
     {
       icon: '💼',
@@ -248,9 +251,15 @@ export default function About() {
           Join your college network today. Start trading skills, taking on paid student gigs, and building lasting portfolios.
         </p>
         <div className="pt-2 flex flex-wrap justify-center gap-3">
-          <Link to="/register" className="btn-primary py-2.5 px-8 text-sm font-semibold">
-            Join SkillBridge
-          </Link>
+          {user ? (
+            <Link to="/dashboard" className="btn-primary py-2.5 px-8 text-sm font-semibold">
+              Go to Dashboard
+            </Link>
+          ) : (
+            <Link to="/register" className="btn-primary py-2.5 px-8 text-sm font-semibold">
+              Join SkillBridge
+            </Link>
+          )}
           <Link to="/browse" className="btn-ghost py-2.5 px-8 text-sm font-semibold border border-cw-border">
             Browse Tasks & Swaps
           </Link>

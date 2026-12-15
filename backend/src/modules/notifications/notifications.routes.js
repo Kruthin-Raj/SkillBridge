@@ -17,13 +17,65 @@ const router = Router();
  */
 async function buildNotifications(userId) {
   const notifications = [];
-  const user = await db.findOne(TABLES.users, { id: userId });
+
+  const [user, myListings, myBids, exchanges, myTeamApps, adminActions] = await Promise.all([
+    db.findOne(TABLES.users, { id: userId }),
+    db.findMany(TABLES.listings, { owner_id: userId }, { limit: 100 }),
+    db.findMany(TABLES.bids, { bidder_id: userId }, { limit: 100 }),
+    db.findMany(TABLES.exchanges, { owner_id: userId }, { limit: 100 }),
+    db.findMany('team_applications', { applicant_id: userId }, { limit: 100 }).catch(() => []),
+    db.findMany(TABLES.admin_actions, { user_id: userId }, { limit: 50 }).catch(() => []),
+  ]);
+
   const lastRead = user?.last_read_at ? new Date(user.last_read_at) : new Date(0);
 
+  const listingCache = new Map();
+  for (const l of myListings) {
+    listingCache.set(l.id, l);
+  }
+
+  // Fetch bids/apps on user's listings + missing listings referenced by bids/exchanges/teams in parallel
+  const missingListingIds = new Set();
+  for (const bid of myBids) {
+    if ((bid.status === 'accepted' || bid.status === 'rejected') && !listingCache.has(bid.listing_id)) {
+      missingListingIds.add(bid.listing_id);
+    }
+  }
+  for (const ex of exchanges) {
+    if (!listingCache.has(ex.listing_id)) missingListingIds.add(ex.listing_id);
+  }
+  for (const app of myTeamApps) {
+    if ((app.status === 'accepted' || app.status === 'removed') && !listingCache.has(app.listing_id)) {
+      missingListingIds.add(app.listing_id);
+    }
+  }
+
+  const [bidsPerListing, appsPerTeamListing] = await Promise.all([
+    Promise.all(
+      myListings.map((l) =>
+        l.mode === 'freelance'
+          ? db.findMany(TABLES.bids, { listing_id: l.id }, { limit: 50 }).then((bids) => ({ l, bids }))
+          : Promise.resolve({ l, bids: [] })
+      )
+    ),
+    Promise.all(
+      myListings
+        .filter((l) => l.mode === 'team')
+        .map((l) =>
+          db.findMany('team_applications', { listing_id: l.id }, { limit: 50 }).then((apps) => ({ l, apps }))
+        )
+    ),
+    Promise.all(
+      Array.from(missingListingIds).map(async (lid) => {
+        if (!lid) return;
+        const found = await db.findOne(TABLES.listings, { id: lid });
+        if (found) listingCache.set(lid, found);
+      })
+    ),
+  ]);
+
   // 1. New bids on user's listings
-  const myListings = await db.findMany(TABLES.listings, { owner_id: userId }, { limit: 100 });
-  for (const listing of myListings) {
-    const bids = await db.findMany(TABLES.bids, { listing_id: listing.id }, { limit: 50 });
+  for (const { l: listing, bids } of bidsPerListing) {
     for (const bid of bids) {
       notifications.push({
         id: `bid-${bid.id}`,
@@ -37,10 +89,9 @@ async function buildNotifications(userId) {
   }
 
   // 2. Bid accepted/rejected on listings user bid on
-  const myBids = await db.findMany(TABLES.bids, { bidder_id: userId }, { limit: 100 });
   for (const bid of myBids) {
     if (bid.status === 'accepted') {
-      const listing = await db.findOne(TABLES.listings, { id: bid.listing_id });
+      const listing = listingCache.get(bid.listing_id);
       notifications.push({
         id: `bid-accepted-${bid.id}`,
         type: 'bid_accepted',
@@ -51,7 +102,7 @@ async function buildNotifications(userId) {
       });
     }
     if (bid.status === 'rejected') {
-      const listing = await db.findOne(TABLES.listings, { id: bid.listing_id });
+      const listing = listingCache.get(bid.listing_id);
       notifications.push({
         id: `bid-rejected-${bid.id}`,
         type: 'bid_rejected',
@@ -64,9 +115,8 @@ async function buildNotifications(userId) {
   }
 
   // 3. Exchange proposals on user's listings
-  const exchanges = await db.findMany(TABLES.exchanges, { owner_id: userId }, { limit: 100 });
   for (const ex of exchanges) {
-    const listing = await db.findOne(TABLES.listings, { id: ex.listing_id });
+    const listing = listingCache.get(ex.listing_id);
     notifications.push({
       id: `exchange-${ex.id}`,
       type: 'exchange_proposal',
@@ -78,27 +128,23 @@ async function buildNotifications(userId) {
   }
 
   // 3.5 Team applications on user's listings
-  for (const listing of myListings) {
-    if (listing.mode === 'team') {
-      const apps = await db.findMany('team_applications', { listing_id: listing.id }, { limit: 50 });
-      for (const app of apps) {
-        notifications.push({
-          id: `team-app-${app.id}`,
-          type: 'team_application',
-          message: `New application for your team on "${listing.title}"`,
-          listing_id: listing.id,
-          created_at: app.created_at,
-          read: new Date(app.created_at) <= lastRead,
-        });
-      }
+  for (const { l: listing, apps } of appsPerTeamListing) {
+    for (const app of apps) {
+      notifications.push({
+        id: `team-app-${app.id}`,
+        type: 'team_application',
+        message: `New application for your team on "${listing.title}"`,
+        listing_id: listing.id,
+        created_at: app.created_at,
+        read: new Date(app.created_at) <= lastRead,
+      });
     }
   }
 
   // 3.6 Team application status updates for the user
-  const myTeamApps = await db.findMany('team_applications', { applicant_id: userId }, { limit: 100 });
   for (const app of myTeamApps) {
     if (app.status === 'accepted') {
-      const listing = await db.findOne(TABLES.listings, { id: app.listing_id });
+      const listing = listingCache.get(app.listing_id);
       notifications.push({
         id: `team-accepted-${app.id}`,
         type: 'team_accepted',
@@ -109,7 +155,7 @@ async function buildNotifications(userId) {
       });
     }
     if (app.status === 'removed') {
-      const listing = await db.findOne(TABLES.listings, { id: app.listing_id });
+      const listing = listingCache.get(app.listing_id);
       notifications.push({
         id: `team-removed-${app.id}`,
         type: 'team_removed',
@@ -121,7 +167,7 @@ async function buildNotifications(userId) {
     }
   }
 
-  // 4. Listings completed (that user posted or worked on)
+  // 4. Listings completed (that user posted)
   for (const listing of myListings) {
     if (listing.status === 'completed') {
       notifications.push({
@@ -136,31 +182,26 @@ async function buildNotifications(userId) {
   }
 
   // 5. Admin Warnings and Unblocks
-  try {
-    const adminActions = await db.findMany(TABLES.admin_actions, { user_id: userId }, { limit: 50 });
-    for (const action of adminActions) {
-      if (action.action === 'warn') {
-        notifications.push({
-          id: `warn-${action.id}`,
-          type: 'admin_warning',
-          message: `Admin Warning: ${action.message || 'Please review community guidelines.'}`,
-          image_url: action.image_url || undefined,
-          created_at: action.created_at,
-          read: new Date(action.created_at) <= lastRead,
-        });
-      } else if (action.action === 'unblock') {
-        notifications.push({
-          id: `unblock-${action.id}`,
-          type: 'admin_unblock',
-          message: `Account Unblocked: ${action.message || 'You have been unblocked by the administration.'}`,
-          image_url: action.image_url || undefined,
-          created_at: action.created_at,
-          read: new Date(action.created_at) <= lastRead,
-        });
-      }
+  for (const action of adminActions) {
+    if (action.action === 'warn') {
+      notifications.push({
+        id: `warn-${action.id}`,
+        type: 'admin_warning',
+        message: `Admin Warning: ${action.message || 'Please review community guidelines.'}`,
+        image_url: action.image_url || undefined,
+        created_at: action.created_at,
+        read: new Date(action.created_at) <= lastRead,
+      });
+    } else if (action.action === 'unblock') {
+      notifications.push({
+        id: `unblock-${action.id}`,
+        type: 'admin_unblock',
+        message: `Account Unblocked: ${action.message || 'You have been unblocked by the administration.'}`,
+        image_url: action.image_url || undefined,
+        created_at: action.created_at,
+        read: new Date(action.created_at) <= lastRead,
+      });
     }
-  } catch (e) {
-    // Ignore if table doesn't exist yet
   }
 
   // Sort newest first
@@ -203,8 +244,11 @@ router.get(
     let lastCount = notifications.filter((n) => !n.read).length;
     res.write(`data: ${JSON.stringify({ unread_count: lastCount })}\n\n`);
 
-    // Poll internally every 3 seconds to push if there's a change
+    // Poll every 12 seconds without overlapping slow DB requests
+    let polling = false;
     const intervalId = setInterval(async () => {
+      if (polling) return;
+      polling = true;
       try {
         const notifs = await buildNotifications(req.user.id);
         const count = notifs.filter((n) => !n.read).length;
@@ -214,10 +258,13 @@ router.get(
         }
       } catch (err) {
         console.error('SSE Poll error:', err);
+      } finally {
+        polling = false;
       }
-    }, 3000);
+    }, 12000);
 
     req.on('close', () => {
+      polling = true;
       clearInterval(intervalId);
     });
   })

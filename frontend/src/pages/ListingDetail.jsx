@@ -24,6 +24,8 @@ export default function ListingDetail() {
   const [listing, setListing] = useState(null);
   const [bids, setBids] = useState([]);
   const [teamApps, setTeamApps] = useState([]);
+  const [listingReviews, setListingReviews] = useState([]);
+  const [selectedRevieweeId, setSelectedRevieweeId] = useState('');
   const [form, setForm] = useState({ amount: '', message: '', is_anonymous: true });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -39,6 +41,7 @@ export default function ListingDetail() {
 
   const [editingPeople, setEditingPeople] = useState(false);
   const [editPeopleVal, setEditPeopleVal] = useState('');
+  const [proposingSwap, setProposingSwap] = useState(false);
 
   const isOwner = user && listing && listing.owner_id === user.id;
   const isParticipant = listing && listing.is_participant;
@@ -56,6 +59,13 @@ export default function ListingDetail() {
       } else if (found.mode === 'team' && user) {
         const { applications: list } = await api.teams.list(id);
         setTeamApps(list);
+      }
+
+      if (found.status === 'completed') {
+        const revRes = await api.reviews.forListing(id).catch(() => ({ reviews: [] }));
+        setListingReviews(revRes.reviews || []);
+      } else {
+        setListingReviews([]);
       }
     } catch (err) {
       setError(err.message);
@@ -146,10 +156,17 @@ export default function ListingDetail() {
     }
   };
 
-  const proposeSwap = () =>
-    handleAction(() =>
-      api.exchanges.propose({ listing_id: id, message: 'I would like to swap skills with you.' })
-    );
+  const proposeSwap = async () => {
+    if (proposingSwap) return;
+    setProposingSwap(true);
+    try {
+      await handleAction(() =>
+        api.exchanges.propose({ listing_id: id, message: 'I would like to swap skills with you.' })
+      );
+    } finally {
+      setProposingSwap(false);
+    }
+  };
 
   if (loading) return <p className="text-sm text-cw-text-3">Loading…</p>;
   if (!listing) return <p className="text-sm text-red-700">{error || 'Listing not found.'}</p>;
@@ -162,7 +179,9 @@ export default function ListingDetail() {
   let targetReviewee = null;
   if (isParticipant && listing.status === 'completed') {
     if (isOwner && listing.assigned_users?.length > 0) {
-      targetReviewee = listing.assigned_users[0]; // For simplicity, take the first assigned user
+      targetReviewee =
+        listing.assigned_users.find((u) => u.id === selectedRevieweeId) ||
+        listing.assigned_users[0];
     } else if (!isOwner && listing.owner) {
       targetReviewee = listing.owner;
     }
@@ -339,19 +358,91 @@ export default function ListingDetail() {
         )}
         
         {/* Review System when completed */}
-        {user && isParticipant && listing.status === 'completed' && targetReviewee && (
-          listing.has_reviewed ? (
-            <div className="card text-center bg-cw-surface border-cw-border">
-              <p className="text-cw-text-1 font-medium">You have already left a review.</p>
-              <p className="text-sm text-cw-text-3 mt-1">Thank you for your feedback.</p>
-            </div>
-          ) : (
-            <WorkspaceReview 
-              listingId={listing.id} 
-              reviewee={targetReviewee} 
-              onReviewSubmitted={load}
-            />
-          )
+        {listing.status === 'completed' && (
+          <div className="space-y-4">
+            {user && isParticipant && targetReviewee && (
+              listing.has_reviewed ? (
+                <div className="card text-center bg-cw-surface border-cw-border">
+                  <p className="text-cw-text-1 font-medium">You have already left a review.</p>
+                  <p className="text-sm text-cw-text-3 mt-1">Thank you for your feedback.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {isOwner && listing.assigned_users?.length > 1 && (
+                    <div className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <label htmlFor="reviewee-select" className="text-xs font-semibold text-cw-text-2">
+                        Select teammate to review
+                      </label>
+                      <select
+                        id="reviewee-select"
+                        value={targetReviewee.id}
+                        onChange={(e) => setSelectedRevieweeId(e.target.value)}
+                        className="field text-xs sm:max-w-xs"
+                      >
+                        {listing.assigned_users.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.full_name || 'Teammate'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <WorkspaceReview
+                    listingId={listing.id}
+                    reviewee={targetReviewee}
+                    onReviewSubmitted={async () => {
+                      await load();
+                      triggerAppRefresh();
+                    }}
+                  />
+                </div>
+              )
+            )}
+
+            {listingReviews.length > 0 && (
+              <div className="card space-y-3">
+                <h3 className="font-semibold text-cw-text-1 text-sm border-b border-cw-border pb-2">
+                  Task Reviews ({listingReviews.length})
+                </h3>
+                <div className="space-y-3">
+                  {listingReviews.map((rev) => (
+                    <div key={rev.id} className="rounded-xl border border-cw-border bg-cw-bg-alt/40 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 min-w-0 text-xs">
+                          <Link
+                            to={`/users/${rev.reviewer_id}`}
+                            className="font-semibold text-cw-text-1 hover:text-cw-accent hover:underline truncate"
+                          >
+                            {rev.reviewer?.full_name || 'Student'}
+                          </Link>
+                          <span className="text-cw-text-3">reviewed</span>
+                          <Link
+                            to={`/users/${rev.reviewee_id}`}
+                            className="font-semibold text-cw-text-1 hover:text-cw-accent hover:underline truncate"
+                          >
+                            {rev.reviewee?.full_name || 'Student'}
+                          </Link>
+                        </div>
+                        <span className="text-xs font-bold text-amber-500">
+                          {'★'.repeat(rev.rating)}{'☆'.repeat(Math.max(0, 5 - rev.rating))} ({rev.rating}/5)
+                        </span>
+                      </div>
+                      {rev.comment && (
+                        <p className="text-sm text-cw-text-1 whitespace-pre-line">{rev.comment}</p>
+                      )}
+                      {rev.image_url && (
+                        <img
+                          src={rev.image_url}
+                          alt="Review attachment"
+                          className="max-h-40 rounded-lg border border-cw-border object-cover"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Completed status banner for non-participants viewing a finished post */}
@@ -625,9 +716,30 @@ export default function ListingDetail() {
 
         {/* Exchange mode: propose the swap. */}
         {user && listing.mode === 'exchange' && !isOwner && listing.status === 'open' && (
-          <button type="button" onClick={proposeSwap} className="btn-primary">
-            Propose a swap
-          </button>
+          listing.my_exchange ? (
+            <div className="card flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-cw-text-1">Swap proposal sent</p>
+                <p className="text-xs text-cw-text-2">
+                  You have already proposed a swap for this listing. View updates in{' '}
+                  <Link to="/exchanges" className="text-cw-accent font-medium hover:underline">
+                    Exchanges
+                  </Link>
+                  .
+                </p>
+              </div>
+              <span className="chip capitalize shrink-0">{listing.my_exchange.status}</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={proposeSwap}
+              disabled={proposingSwap}
+              className="btn-primary disabled:opacity-60"
+            >
+              {proposingSwap ? 'Proposing…' : 'Propose a swap'}
+            </button>
+          )
         )}
 
         {/* Team mode: apply or accept applications */}

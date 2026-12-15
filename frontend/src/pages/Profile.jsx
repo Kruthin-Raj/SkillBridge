@@ -33,7 +33,7 @@ const formatDate = (d) =>
   d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
 export default function Profile() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, signOut } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const fileInputRef = useRef(null);
 
@@ -56,6 +56,8 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [reviews, setReviews] = useState([]);
+  const [givenReviews, setGivenReviews] = useState([]);
+  const [reviewSubTab, setReviewSubTab] = useState('received'); // 'received' | 'given'
   const [myListings, setMyListings] = useState([]);
   const [listingFilter, setListingFilter] = useState('all'); // 'all' | 'open' | 'completed'
   const [editingListing, setEditingListing] = useState(null);
@@ -86,16 +88,30 @@ export default function Profile() {
   const loadProfileData = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const [reviewData, listingsData] = await Promise.all([
+      const [receivedData, givenData, listingsData, meData] = await Promise.all([
         api.reviews.forUser(user.id).catch(() => ({ reviews: [] })),
+        api.reviews.byReviewer(user.id).catch(() => ({ reviews: [] })),
         api.listings.forOwner(user.id).catch(() => ({ listings: [] })),
+        api.auth.me().catch(() => null),
       ]);
-      setReviews(reviewData.reviews || []);
+      setReviews(receivedData.reviews || []);
+      setGivenReviews(givenData.reviews || []);
       setMyListings(listingsData.listings || []);
+      if (meData?.user) {
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                rating_average: meData.user.rating_average,
+                rating_count: meData.user.rating_count,
+              }
+            : meData.user
+        );
+      }
     } catch (_) {
       // silently ignore
     }
-  }, [user?.id]);
+  }, [user?.id, setUser]);
 
   useEffect(() => {
     loadProfileData();
@@ -179,14 +195,23 @@ export default function Profile() {
             Manage your personal profile, active gigs, peer reviews, and security credentials.
           </p>
         </div>
-        <Link
-          to={`/users/${user?.id}`}
-          className="btn-ghost text-xs py-2 px-3 border border-cw-border rounded-xl flex items-center gap-1.5 text-cw-text-2 hover:text-cw-text-1 w-fit"
-          title="See how other students see your profile"
-        >
-          <span>👁️</span>
-          <span>View Public Profile ↗</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to={`/users/${user?.id}`}
+            className="btn-ghost text-xs py-2 px-3 border border-cw-border rounded-xl flex items-center gap-1.5 text-cw-text-2 hover:text-cw-text-1 w-fit"
+            title="See how other students see your profile"
+          >
+            <span>👁️</span>
+            <span>View Public Profile ↗</span>
+          </Link>
+          <button
+            type="button"
+            onClick={signOut}
+            className="md:hidden btn-ghost text-xs py-2 px-3 border border-red-500/30 rounded-xl text-red-600 hover:bg-red-500/10 font-semibold"
+          >
+            Sign Out
+          </button>
+        </div>
       </div>
 
       {/* Main Grid: Left Sidebar Navigation + Right Content Panel */}
@@ -592,57 +617,109 @@ export default function Profile() {
                 </div>
               </div>
 
+              {/* Received / Given Switch */}
+              <div className="flex flex-wrap gap-2 text-xs">
+                {[
+                  { key: 'received', label: `Reviews Received (${reviews.length})` },
+                  { key: 'given', label: `Reviews Given (${givenReviews.length})` },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setReviewSubTab(item.key)}
+                    className={`px-3.5 py-1.5 rounded-lg font-semibold transition-all ${
+                      reviewSubTab === item.key
+                        ? 'bg-cw-accent text-white shadow-sm'
+                        : 'bg-cw-surface border border-cw-border text-cw-text-2 hover:text-cw-text-1'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
               {/* Reviews Stream */}
-              {reviews.length === 0 ? (
+              {(reviewSubTab === 'received' ? reviews : givenReviews).length === 0 ? (
                 <div className="card text-center py-12 space-y-2">
                   <span className="text-3xl">🌟</span>
-                  <p className="text-sm font-semibold text-cw-text-2">No reviews yet.</p>
+                  <p className="text-sm font-semibold text-cw-text-2">
+                    {reviewSubTab === 'received' ? 'No reviews received yet.' : 'You have not reviewed anyone yet.'}
+                  </p>
                   <p className="text-xs text-cw-text-3 max-w-sm mx-auto">
-                    Complete freelance gigs or skill swaps with other students to start earning peer reviews and building your campus reputation.
+                    {reviewSubTab === 'received'
+                      ? 'Complete freelance gigs or skill swaps with other students to start earning peer reviews and building your campus reputation.'
+                      : 'Once a gig, swap, or team task is marked completed, you can rate your collaborator on the listing page.'}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {reviews.map((review) => (
-                    <div key={review.id} className="card p-4 sm:p-5 space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <Stars rating={review.rating} />
-                          <span className="text-xs font-bold text-cw-text-1">{review.rating} / 5</span>
+                  {(reviewSubTab === 'received' ? reviews : givenReviews).map((review) => {
+                    const person = reviewSubTab === 'received' ? review.reviewer : review.reviewee;
+                    const personId = reviewSubTab === 'received' ? review.reviewer_id : review.reviewee_id;
+                    const personName = person?.full_name || 'Verified Student';
+
+                    return (
+                      <div key={review.id} className="card p-4 sm:p-5 space-y-3">
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {person?.avatar_url ? (
+                              <img
+                                src={person.avatar_url}
+                                alt={personName}
+                                className="w-8 h-8 rounded-full object-cover border border-cw-border shrink-0"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-full bg-cw-accent/15 text-cw-accent font-bold text-xs flex items-center justify-center shrink-0">
+                                {personName.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <Link
+                                to={`/users/${personId}`}
+                                className="text-xs font-semibold text-cw-text-1 hover:text-cw-accent hover:underline block truncate"
+                              >
+                                {reviewSubTab === 'given' ? `To: ${personName}` : personName}
+                              </Link>
+                              <div className="flex items-center gap-2">
+                                <Stars rating={review.rating} />
+                                <span className="text-xs font-bold text-cw-text-1">{review.rating} / 5</span>
+                              </div>
+                            </div>
+                          </div>
+                          <span className="text-xs text-cw-text-3">{formatDate(review.created_at)}</span>
                         </div>
-                        <span className="text-xs text-cw-text-3">{formatDate(review.created_at)}</span>
+
+                        {review.comment && (
+                          <p className="text-sm text-cw-text-1 whitespace-pre-line leading-relaxed">
+                            "{review.comment}"
+                          </p>
+                        )}
+
+                        {review.image_url && (
+                          <div className="pt-1">
+                            <img
+                              src={review.image_url}
+                              alt="Review attachment"
+                              className="max-h-36 rounded-xl border border-cw-border object-cover cursor-zoom-in hover:opacity-90 transition"
+                              onClick={() => setFullscreenImage(review.image_url)}
+                            />
+                          </div>
+                        )}
+
+                        {review.listing_id && (
+                          <div className="pt-2 border-t border-cw-border/60">
+                            <Link
+                              to={`/listings/${review.listing_id}`}
+                              className="text-xs font-semibold text-cw-accent hover:underline inline-flex items-center gap-1"
+                            >
+                              <span>{review.listing?.title ? `Task: ${review.listing.title}` : 'View Task Details'}</span>
+                              <span>→</span>
+                            </Link>
+                          </div>
+                        )}
                       </div>
-
-                      {review.comment && (
-                        <p className="text-sm text-cw-text-1 whitespace-pre-line leading-relaxed">
-                          "{review.comment}"
-                        </p>
-                      )}
-
-                      {review.image_url && (
-                        <div className="pt-1">
-                          <img
-                            src={review.image_url}
-                            alt="Review attachment"
-                            className="max-h-36 rounded-xl border border-cw-border object-cover cursor-zoom-in hover:opacity-90 transition"
-                            onClick={() => setFullscreenImage(review.image_url)}
-                          />
-                        </div>
-                      )}
-
-                      {review.listing_id && (
-                        <div className="pt-2 border-t border-cw-border/60">
-                          <Link
-                            to={`/listings/${review.listing_id}`}
-                            className="text-xs font-semibold text-cw-accent hover:underline inline-flex items-center gap-1"
-                          >
-                            <span>View Task Details</span>
-                            <span>→</span>
-                          </Link>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
