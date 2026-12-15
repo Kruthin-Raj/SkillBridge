@@ -2,6 +2,12 @@ import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { memoryDb } from './memory.js';
+import {
+  DOWNTIME_MESSAGE,
+  isHtmlOrDowntimeError,
+  mapDbError,
+  sanitizeDbErrorMessage,
+} from '../utils/dbError.js';
 
 /**
  * Database configuration and drivers for supabase.
@@ -18,42 +24,19 @@ export const supabase = createClient(env.supabase.url, env.supabase.serviceKey, 
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-export const DOWNTIME_MESSAGE = "Shhh... it's bedtime right now! 😴 I'm busy taking a quick nap, try again later.";
-
-export const isHtmlOrDowntimeError = (text) => {
-  if (!text || typeof text !== 'string') return false;
-  return (
-    /<[a-z][\s\S]*>/i.test(text) ||
-    text.includes('<!DOCTYPE') ||
-    text.includes('<html') ||
-    text.includes('<body') ||
-    /521|502|503|504|cloudflare|web server is down/i.test(text) ||
-    /fetch failed|econnrefused|enotfound|etimedout|network\s*error/i.test(text)
-  );
-};
-
-export const sanitizeDbErrorMessage = (error) => {
-  if (!error) return DOWNTIME_MESSAGE;
-  const rawMsg = typeof error === 'string' ? error : (error.message || '');
-  const rawDetails = typeof error?.details === 'string' ? error.details : '';
-  const combined = `${rawMsg} ${rawDetails}`.trim();
-
-  if (isHtmlOrDowntimeError(combined)) {
-    return DOWNTIME_MESSAGE;
-  }
-
-  const stripped = rawMsg.replace(/<[^>]*>?/gm, '').trim();
-  return stripped ? `Database error: ${stripped}` : DOWNTIME_MESSAGE;
-};
+export { DOWNTIME_MESSAGE, isHtmlOrDowntimeError, sanitizeDbErrorMessage };
 
 const fail = (error) => {
-  console.error('[Supabase Error]', error?.message ? String(error.message).slice(0, 300) : error);
-  const cleanMessage = sanitizeDbErrorMessage(error);
-  const isDowntime =
-    isHtmlOrDowntimeError(error?.message) ||
-    isHtmlOrDowntimeError(error?.details) ||
-    cleanMessage === DOWNTIME_MESSAGE;
-  throw new ApiError(isDowntime ? 503 : 500, cleanMessage);
+  console.error('[Supabase Error]', {
+    code: error?.code,
+    message: error?.message ? String(error.message).slice(0, 300) : String(error),
+  });
+  const mapped = mapDbError(error);
+  const apiError = new ApiError(mapped.status, mapped.message);
+  // Internal-only metadata for route fallbacks (never serialized to HTTP clients)
+  apiError.dbCode = error?.code || null;
+  apiError.rawMessage = error?.message || '';
+  throw apiError;
 };
 
 const isMissingTable = (err) =>

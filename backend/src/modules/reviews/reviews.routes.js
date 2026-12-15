@@ -18,36 +18,111 @@ const reviewSchema = z.object({
   listing_id: z.string().min(1),
   reviewee_id: z.string().min(1),
   rating: z.number().int().min(1).max(5),
-  comment: z.string().max(500).default(''),
-  image_url: z.string().optional().default(''),
+  comment: z.string().trim().max(500).default(''),
+  image_url: z.string().max(500000, 'Image is too large').optional().default(''),
 });
 
+const isMissingImageColumnError = (err) =>
+  err?.dbCode === '42703' ||
+  err?.dbCode === 'PGRST204' ||
+  Boolean(err?.rawMessage?.includes('image_url')) ||
+  Boolean(err?.message?.includes('image_url'));
+
+const normalizeReview = (review) => {
+  if (!review) return review;
+  const rawComment = typeof review.comment === 'string' ? review.comment : '';
+  const imgMatch = rawComment.match(/\[IMG\](data:image\/[^;]+;base64,[^\]]+)\[\/IMG\]/);
+  const extractedImage = imgMatch ? imgMatch[1] : '';
+  const cleanComment = rawComment.replace(/\[IMG\]data:image\/[^;]+;base64,[^\]]+\[\/IMG\]\n?/g, '').trim();
+
+  return {
+    ...review,
+    comment: cleanComment,
+    image_url: review.image_url || extractedImage || '',
+  };
+};
+
+async function enrichReviews(rawReviews) {
+  const userCache = new Map();
+  const listingCache = new Map();
+
+  const getUser = async (id) => {
+    if (!id) return null;
+    if (userCache.has(id)) return userCache.get(id);
+    const u = await db.findOne(TABLES.users, { id });
+    const safe = u
+      ? { id: u.id, full_name: u.full_name || 'Student', avatar_url: u.avatar_url || '' }
+      : null;
+    userCache.set(id, safe);
+    return safe;
+  };
+
+  const getListing = async (id) => {
+    if (!id) return null;
+    if (listingCache.has(id)) return listingCache.get(id);
+    const l = await db.findOne(TABLES.listings, { id });
+    const safe = l ? { id: l.id, title: l.title, mode: l.mode } : null;
+    listingCache.set(id, safe);
+    return safe;
+  };
+
+  const enriched = await Promise.all(
+    rawReviews.map(async (r) => {
+      const clean = normalizeReview(r);
+      const [reviewer, reviewee, listing] = await Promise.all([
+        getUser(clean.reviewer_id),
+        getUser(clean.reviewee_id),
+        getListing(clean.listing_id),
+      ]);
+      return {
+        ...clean,
+        reviewer,
+        reviewee,
+        listing,
+      };
+    })
+  );
+
+  enriched.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  return enriched;
+}
+
 /**
- * Recomputes the running average on the reviewed student's profile.
- * Kept incremental so we never have to read every review row.
+ * Recomputes exact average and count from all stored reviews for a user.
  */
-async function applyRating(userId, rating) {
+async function applyRating(userId) {
   const user = await db.findOne(TABLES.users, { id: userId });
   if (!user) throw ApiError.notFound('The person you are reviewing does not exist');
 
-  const count = (user.rating_count ?? 0) + 1;
-  const total = (user.rating_average ?? 0) * (user.rating_count ?? 0) + rating;
+  const allReviews = await db.findMany(TABLES.reviews, { reviewee_id: userId }, { limit: 1000 });
+  const count = allReviews.length;
+  const total = allReviews.reduce((sum, r) => sum + Number(r.rating || 0), 0);
+  const average = count > 0 ? Number((total / count).toFixed(2)) : 0;
 
   return db.update(
     TABLES.users,
     { id: userId },
-    { rating_count: count, rating_average: Number((total / count).toFixed(2)) }
+    { rating_count: count, rating_average: average }
   );
 }
 
-/** GET /api/reviews?user_id=... - reviews left for one student. */
+/** GET /api/reviews?user_id=... | ?reviewer_id=... | ?listing_id=... */
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const userId = req.query.user_id;
-    if (!userId) throw ApiError.badRequest('user_id query parameter is required');
+    const { user_id: userId, reviewer_id: reviewerId, listing_id: listingId } = req.query;
 
-    const reviews = await db.findMany(TABLES.reviews, { reviewee_id: userId }, { limit: 100 });
+    if (!userId && !reviewerId && !listingId) {
+      throw ApiError.badRequest('user_id, reviewer_id, or listing_id query parameter is required');
+    }
+
+    const where = {};
+    if (userId) where.reviewee_id = userId;
+    if (reviewerId) where.reviewer_id = reviewerId;
+    if (listingId) where.listing_id = listingId;
+
+    const raw = await db.findMany(TABLES.reviews, where, { limit: 100 });
+    const reviews = await enrichReviews(raw);
     res.json({ reviews });
   })
 );
@@ -84,10 +159,33 @@ router.post(
     });
     if (existing) throw ApiError.conflict('You have already reviewed this listing');
 
-    const review = await db.insert(TABLES.reviews, { ...payload, reviewer_id: req.user.id });
-    const reviewee = await applyRating(payload.reviewee_id, payload.rating);
+    const baseRow = {
+      listing_id: payload.listing_id,
+      reviewee_id: payload.reviewee_id,
+      reviewer_id: req.user.id,
+      rating: payload.rating,
+      comment: payload.comment || '',
+    };
 
-    res.status(201).json({ review, reviewee });
+    const hasImage = Boolean(payload.image_url);
+    let review;
+    if (hasImage) {
+      try {
+        review = await db.insert(TABLES.reviews, { ...baseRow, image_url: payload.image_url });
+      } catch (err) {
+        if (!isMissingImageColumnError(err)) throw err;
+        // Fallback when public.reviews does not yet have an image_url column
+        const embeddedComment = `[IMG]${payload.image_url}[/IMG]${baseRow.comment ? `\n${baseRow.comment}` : ''}`;
+        review = await db.insert(TABLES.reviews, { ...baseRow, comment: embeddedComment });
+      }
+    } else {
+      review = await db.insert(TABLES.reviews, baseRow);
+    }
+
+    const reviewee = await applyRating(payload.reviewee_id);
+    const [enriched] = await enrichReviews([review]);
+
+    res.status(201).json({ review: enriched, reviewee });
   })
 );
 

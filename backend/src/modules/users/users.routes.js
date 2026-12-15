@@ -126,7 +126,13 @@ router.patch(
     try {
       user = await db.update(TABLES.users, { id: req.user.id }, patch);
     } catch (err) {
-      if (patch.upi_id && err.message && err.message.includes('upi_id')) {
+      const isMissingUpiColumn =
+        patch.upi_id &&
+        (err?.dbCode === '42703' ||
+          err?.dbCode === 'PGRST204' ||
+          err?.rawMessage?.includes('upi_id') ||
+          err?.message?.includes('upi_id'));
+      if (isMissingUpiColumn) {
         const fallbackPatch = { ...patch };
         delete fallbackPatch.upi_id;
         user = await db.update(TABLES.users, { id: req.user.id }, fallbackPatch);

@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { db, TABLES } from '../db/index.js';
 import { sendMail } from './mailer.js';
 import { env } from '../config/env.js';
+import { ApiError } from '../utils/ApiError.js';
 
 /**
  * Service for managing student college access requests and automated email approvals.
@@ -141,7 +142,7 @@ export async function approveCollegeRequest(requestId, adminEmail = env.adminEma
   const requests = await getAllCollegeRequests();
   const reqItem = requests.find((r) => r.id === requestId);
   if (!reqItem) {
-    throw new Error('College request not found.');
+    throw ApiError.notFound('College request not found.');
   }
 
   const domain = cleanDomain(reqItem.college_domain);
@@ -230,7 +231,7 @@ export async function rejectCollegeRequest(requestId, reason = '') {
   const requests = await getAllCollegeRequests();
   const reqItem = requests.find((r) => r.id === requestId);
   if (!reqItem) {
-    throw new Error('College request not found.');
+    throw ApiError.notFound('College request not found.');
   }
 
   const name = reqItem.college_name;

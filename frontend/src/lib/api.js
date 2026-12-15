@@ -156,6 +156,7 @@ export const api = {
     matches: () => request('/api/exchanges/matches'),
     mine: () => request('/api/exchanges'),
     propose: (proposal) => request('/api/exchanges', { method: 'POST', body: proposal }),
+    edit: (id, message) => request(`/api/exchanges/${id}`, { method: 'PATCH', body: { message } }),
     accept: (id) => request(`/api/exchanges/${id}/accept`, { method: 'POST' }),
   },
 
@@ -168,6 +169,8 @@ export const api = {
 
   reviews: {
     forUser: (userId) => request(`/api/reviews?user_id=${userId}`, { auth: false }),
+    byReviewer: (userId) => request(`/api/reviews?reviewer_id=${userId}`, { auth: false }),
+    forListing: (listingId) => request(`/api/reviews?listing_id=${listingId}`, { auth: false }),
     create: (review) => request('/api/reviews', { method: 'POST', body: review }),
   },
 

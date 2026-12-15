@@ -152,19 +152,40 @@ export default function PublicProfile() {
 
         <div className="mt-4 space-y-3">
           {reviews.map((review) => (
-            <div key={review.id} className="card">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <Stars rating={review.rating} />
-                  <span className="ml-2 text-sm font-semibold text-cw-text-1">{review.rating}/5</span>
+            <div key={review.id} className="card space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {review.reviewer?.avatar_url ? (
+                    <img
+                      src={review.reviewer.avatar_url}
+                      alt={review.reviewer.full_name}
+                      className="w-8 h-8 rounded-full object-cover border border-cw-border shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-cw-accent/15 text-cw-accent font-bold text-xs flex items-center justify-center shrink-0">
+                      {(review.reviewer?.full_name || 'S').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <Link
+                      to={`/users/${review.reviewer_id}`}
+                      className="text-xs font-semibold text-cw-text-1 hover:text-cw-accent hover:underline block truncate"
+                    >
+                      {review.reviewer?.full_name || 'Verified Student'}
+                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      <Stars rating={review.rating} />
+                      <span className="text-xs font-semibold text-cw-text-1">{review.rating}/5</span>
+                    </div>
+                  </div>
                 </div>
-                <p className="text-xs text-cw-text-3 w-full sm:w-auto">{formatDate(review.created_at)}</p>
+                <p className="text-xs text-cw-text-3">{formatDate(review.created_at)}</p>
               </div>
               {review.comment && (
-                <p className="mt-2 text-sm text-cw-text-1 whitespace-pre-line">{review.comment}</p>
+                <p className="text-sm text-cw-text-1 whitespace-pre-line">{review.comment}</p>
               )}
               {review.image_url && (
-                <div className="mt-3">
+                <div>
                   <img 
                     src={review.image_url} 
                     alt="Review attachment" 
@@ -175,9 +196,9 @@ export default function PublicProfile() {
               )}
               <Link
                 to={`/listings/${review.listing_id}`}
-                className="mt-2 inline-block text-xs font-medium text-freelance hover:underline"
+                className="inline-block text-xs font-medium text-freelance hover:underline"
               >
-                View listing →
+                {review.listing?.title ? `Task: ${review.listing.title} →` : 'View listing →'}
               </Link>
             </div>
           ))}

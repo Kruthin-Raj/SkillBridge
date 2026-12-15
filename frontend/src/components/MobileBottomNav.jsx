@@ -4,8 +4,7 @@ import { useAuth } from '../context/AuthContext';
 /**
  * MobileBottomNav component.
  * Provides a sleek, fixed horizontal navigation dock/tab bar on mobile devices (md:hidden)
- * allowing users to switch directly between Home, Browse, Post, Matches, and Dashboard tabs
- * with one tap without opening the top 3-dots/hamburger overflow menu.
+ * with Dashboard on the left, Browse, centered Post (+), Matches, and Profile on the right.
  * @author = kruthinraj
  * @date = 2026-10-16
  */
@@ -16,6 +15,9 @@ export default function MobileBottomNav() {
   const isBrowseActive =
     location.pathname === '/browse' ||
     (location.pathname.startsWith('/listings/') && !location.pathname.startsWith('/new'));
+
+  const isProfileActive =
+    location.pathname === '/profile' || location.pathname === '/profile/setup';
 
   const navItemClass = (isActive) =>
     `flex flex-col items-center justify-center flex-1 py-1 px-1 relative transition-all duration-200 select-none group active:scale-95 ${
@@ -31,31 +33,57 @@ export default function MobileBottomNav() {
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)' }}
     >
       <div className="flex items-center justify-around max-w-lg mx-auto h-14 px-2">
-        {/* 1. HOME TAB */}
-        <NavLink to="/" end className={({ isActive }) => navItemClass(isActive)}>
+        {/* 1. LEFT: DASHBOARD TAB (or Home when signed out) */}
+        <NavLink
+          to={user ? '/dashboard' : '/'}
+          end={!user}
+          className={({ isActive }) => navItemClass(isActive)}
+        >
           {({ isActive }) => (
             <>
               {isActive && (
                 <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-cw-accent shadow-sm" />
               )}
               <div className="relative mt-1">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className={`h-5 w-5 transition-transform duration-200 ${
-                    isActive ? 'scale-110 text-cw-accent' : 'group-hover:scale-105'
-                  }`}
-                  fill={isActive ? 'currentColor' : 'none'}
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={isActive ? '1.5' : '2'}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                  <polyline points="9 22 9 12 15 12 15 22" />
-                </svg>
+                {user ? (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className={`h-5 w-5 transition-transform duration-200 ${
+                      isActive ? 'scale-110 text-cw-accent' : 'group-hover:scale-105'
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="3" y="3" width="7" height="9" rx="1" />
+                    <rect x="14" y="3" width="7" height="5" rx="1" />
+                    <rect x="14" y="12" width="7" height="9" rx="1" />
+                    <rect x="3" y="16" width="7" height="5" rx="1" />
+                  </svg>
+                ) : (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className={`h-5 w-5 transition-transform duration-200 ${
+                      isActive ? 'scale-110 text-cw-accent' : 'group-hover:scale-105'
+                    }`}
+                    fill={isActive ? 'currentColor' : 'none'}
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={isActive ? '1.5' : '2'}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                    <polyline points="9 22 9 12 15 12 15 22" />
+                  </svg>
+                )}
               </div>
-              <span className="text-[11px] leading-tight mt-1 tracking-tight">Home</span>
+              <span className="text-[11px] leading-tight mt-1 tracking-tight">
+                {user ? 'Dashboard' : 'Home'}
+              </span>
             </>
           )}
         </NavLink>
@@ -165,40 +193,51 @@ export default function MobileBottomNav() {
           )}
         </NavLink>
 
-        {/* 5. DASHBOARD / MY WORK TAB */}
+        {/* 5. RIGHT: PROFILE TAB (or Sign In when signed out) */}
         <NavLink
-          to={user ? '/dashboard' : '/login'}
-          className={({ isActive }) => navItemClass(isActive)}
+          to={user ? '/profile' : '/login'}
+          className={({ isActive }) => navItemClass(user ? isProfileActive : isActive)}
         >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-cw-accent shadow-sm" />
-              )}
-              <div className="relative mt-1">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className={`h-5 w-5 transition-transform duration-200 ${
-                    isActive ? 'scale-110 text-cw-accent' : 'group-hover:scale-105'
-                  }`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="3" y="3" width="7" height="9" rx="1" />
-                  <rect x="14" y="3" width="7" height="5" rx="1" />
-                  <rect x="14" y="12" width="7" height="9" rx="1" />
-                  <rect x="3" y="16" width="7" height="5" rx="1" />
-                </svg>
-              </div>
-              <span className="text-[11px] leading-tight mt-1 tracking-tight">
-                {user ? 'My Work' : 'Sign In'}
-              </span>
-            </>
-          )}
+          {({ isActive }) => {
+            const active = user ? isProfileActive : isActive;
+            return (
+              <>
+                {active && (
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-cw-accent shadow-sm" />
+                )}
+                <div className="relative mt-1">
+                  {user?.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt="Profile"
+                      className={`h-5 w-5 rounded-full object-cover transition-transform duration-200 ${
+                        active ? 'scale-110 ring-2 ring-cw-accent' : 'ring-1 ring-cw-border group-hover:scale-105'
+                      }`}
+                    />
+                  ) : (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className={`h-5 w-5 transition-transform duration-200 ${
+                        active ? 'scale-110 text-cw-accent' : 'group-hover:scale-105'
+                      }`}
+                      fill={active ? 'currentColor' : 'none'}
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={active ? '1.5' : '2'}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  )}
+                </div>
+                <span className="text-[11px] leading-tight mt-1 tracking-tight">
+                  {user ? 'Profile' : 'Sign In'}
+                </span>
+              </>
+            );
+          }}
         </NavLink>
       </div>
     </nav>

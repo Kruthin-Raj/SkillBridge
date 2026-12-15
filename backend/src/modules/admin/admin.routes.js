@@ -240,14 +240,18 @@ router.post(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const { domain, name } = req.body;
-    if (!domain || !name) throw ApiError.badRequest('Domain and Name are required');
-    
+    const rawDomain = typeof req.body?.domain === 'string' ? req.body.domain.trim().toLowerCase().replace(/^@+/, '') : '';
+    const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    if (!rawDomain || !rawName) throw ApiError.badRequest('Domain and Name are required');
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(rawDomain)) {
+      throw ApiError.badRequest('Please provide a valid college domain (e.g. university.edu.in)');
+    }
+
     // Check if domain exists
-    const existing = await db.findOne(TABLES.colleges, { domain });
+    const existing = await db.findOne(TABLES.colleges, { domain: rawDomain });
     if (existing) throw ApiError.conflict('College domain already exists');
 
-    const college = await db.insert(TABLES.colleges, { domain, name });
+    const college = await db.insert(TABLES.colleges, { domain: rawDomain, name: rawName });
     res.status(201).json({ college });
   })
 );

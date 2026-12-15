@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
+import WorkspaceChat from '../components/WorkspaceChat';
 
 /**
  * React page component for Dashboard view.
@@ -14,6 +15,7 @@ import { useLiveRefresh } from '../hooks/useLiveRefresh';
 
 const TABS = [
   { key: 'all_involved', label: 'All Involved', icon: '🤝' },
+  { key: 'messages', label: 'Messages', icon: '💬' },
   { key: 'posted', label: 'My Posts', icon: '📝' },
   { key: 'active_work', label: 'Tasks to Do', icon: '🛠️' },
   { key: 'payment_pending', label: 'Payment Pending', icon: '💳' },
@@ -35,8 +37,24 @@ const STATUS_COLORS = {
 const formatDate = (d) =>
   d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
+const formatTimeOrDate = (d) => {
+  if (!d) return '';
+  const date = new Date(d);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+};
+
 export default function Dashboard() {
-  const [tab, setTab] = useState('all_involved');
+  const [searchParams] = useSearchParams();
+  const initialTab = TABS.some((t) => t.key === searchParams.get('tab'))
+    ? searchParams.get('tab')
+    : 'all_involved';
+  const [tab, setTab] = useState(initialTab);
+  const [selectedChatId, setSelectedChatId] = useState(null);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -69,6 +87,8 @@ export default function Dashboard() {
   const paymentPending = data?.payment_pending ?? [];
   const allInvolved = data?.all_involved ?? [];
   const completed = data?.completed ?? [];
+  const conversations = data?.conversations ?? [];
+  const activeChat = conversations.find((c) => c.listing_id === selectedChatId) || conversations[0] || null;
 
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl mx-auto">
@@ -90,10 +110,11 @@ export default function Dashboard() {
       </div>
 
       {/* Quick Overview Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { label: 'My Posts', count: posted.length, key: 'posted', color: 'text-cw-text-1', icon: '📝' },
           { label: 'Tasks to Do', count: activeWork.length, key: 'active_work', color: 'text-blue-600', icon: '🛠️' },
+          { label: 'Messages', count: conversations.length, key: 'messages', color: 'text-cw-accent', icon: '💬' },
           {
             label: 'Payment Pending',
             count: paymentPending.length,
@@ -107,7 +128,10 @@ export default function Dashboard() {
           <button
             key={s.key}
             type="button"
-            onClick={() => setTab(s.key)}
+            onClick={() => {
+              setTab(s.key);
+              if (s.key !== 'messages') setMobileChatOpen(false);
+            }}
             className={`card p-3 text-center transition-all cursor-pointer ${
               tab === s.key ? 'border-cw-accent ring-1 ring-cw-accent shadow-sm' : 'hover:border-cw-border/80'
             }`}
@@ -126,6 +150,7 @@ export default function Dashboard() {
         {TABS.map((t) => {
           let count = 0;
           if (t.key === 'all_involved') count = allInvolved.length;
+          if (t.key === 'messages') count = conversations.length;
           if (t.key === 'posted') count = posted.length;
           if (t.key === 'active_work') count = activeWork.length;
           if (t.key === 'payment_pending') count = paymentPending.length;
@@ -136,7 +161,10 @@ export default function Dashboard() {
             <button
               key={t.key}
               type="button"
-              onClick={() => setTab(t.key)}
+              onClick={() => {
+                setTab(t.key);
+                if (t.key !== 'messages') setMobileChatOpen(false);
+              }}
               className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition whitespace-nowrap ${
                 tab === t.key
                   ? 'bg-cw-accent text-white shadow-sm'
@@ -229,7 +257,137 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* TAB 2: MY POSTS */}
+        {/* TAB 2: MESSAGES */}
+        {tab === 'messages' && (
+          conversations.length === 0 ? (
+            <div className="card text-center py-10">
+              <span className="text-3xl block mb-2">💬</span>
+              <p className="text-sm font-semibold text-cw-text-1">No workspace messages yet.</p>
+              <p className="text-xs text-cw-text-3 mt-1 max-w-md mx-auto">
+                Private workspace chats appear here automatically as soon as a bid, skill exchange, or team application is accepted.
+              </p>
+              <Link to="/browse" className="btn-primary mt-4 inline-block text-xs py-2 px-4">
+                Browse Open Listings →
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              {/* Conversation List */}
+              <div
+                className={`${
+                  mobileChatOpen && activeChat ? 'hidden md:block' : 'block'
+                } md:col-span-1 space-y-2 max-h-[580px] overflow-y-auto pr-0.5`}
+              >
+                {conversations.map((conv) => {
+                  const isSelected = activeChat?.listing_id === conv.listing_id;
+                  const participantNames =
+                    conv.participants?.map((p) => p.full_name).filter(Boolean).join(', ') ||
+                    'Workspace Participant';
+                  const leadAvatar = conv.participants?.[0]?.avatar_url || '';
+                  const leadInitial = (conv.participants?.[0]?.full_name || conv.listing_title || '?')
+                    .charAt(0)
+                    .toUpperCase();
+
+                  return (
+                    <button
+                      key={conv.listing_id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedChatId(conv.listing_id);
+                        setMobileChatOpen(true);
+                      }}
+                      className={`w-full text-left card p-3.5 transition-all flex items-start gap-3 ${
+                        isSelected
+                          ? 'border-cw-accent ring-1 ring-cw-accent bg-cw-accent/5'
+                          : 'hover:border-cw-accent/50'
+                      }`}
+                    >
+                      {leadAvatar ? (
+                        <img
+                          src={leadAvatar}
+                          alt={participantNames}
+                          className="w-10 h-10 rounded-full object-cover shrink-0 border border-cw-border"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-cw-accent/15 text-cw-accent font-bold text-sm flex items-center justify-center shrink-0">
+                          {leadInitial}
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-xs font-bold text-cw-text-1 truncate">
+                            {conv.listing_title}
+                          </h3>
+                          <span className="text-[10px] text-cw-text-3 shrink-0">
+                            {formatTimeOrDate(conv.updated_at)}
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] font-medium text-cw-text-2 truncate">
+                          {participantNames}
+                        </p>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs text-cw-text-3 truncate">
+                            {conv.last_message
+                              ? `${conv.last_message.sender_name}: ${conv.last_message.content}`
+                              : 'No messages yet — tap to start chatting'}
+                          </p>
+                          {conv.message_count > 0 && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cw-bg-alt border border-cw-border text-cw-text-2 font-semibold shrink-0">
+                              {conv.message_count}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Active Chat Window */}
+              {activeChat && (
+                <div
+                  className={`${
+                    mobileChatOpen ? 'block' : 'hidden md:block'
+                  } md:col-span-2 space-y-3`}
+                >
+                  <div className="card p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setMobileChatOpen(false)}
+                        className="md:hidden btn-ghost py-1 px-2 text-xs font-semibold border border-cw-border rounded-lg shrink-0"
+                      >
+                        ← Chats
+                      </button>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-cw-text-1 truncate">
+                          {activeChat.listing_title}
+                        </h3>
+                        <p className="text-[11px] text-cw-text-3 truncate capitalize">
+                          {activeChat.mode} &bull; {activeChat.status.replace('_', ' ')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Link
+                      to={`/listings/${activeChat.listing_id}`}
+                      className="btn-ghost py-1.5 px-3 text-xs font-semibold text-cw-accent border border-cw-border rounded-lg shrink-0 hover:bg-cw-accent/10"
+                    >
+                      Open Task ↗
+                    </Link>
+                  </div>
+
+                  <WorkspaceChat key={activeChat.listing_id} listingId={activeChat.listing_id} />
+                </div>
+              )}
+            </div>
+          )
+        )}
+
+        {/* TAB 3: MY POSTS */}
         {tab === 'posted' && (
           <div className="space-y-3">
             {posted.length === 0 ? (
