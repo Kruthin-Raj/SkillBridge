@@ -44,7 +44,7 @@ export default function ProfileSetup() {
         <Field label="About you (optional)"><textarea className="field" rows={3} maxLength={500} value={form.bio} onChange={set('bio')} /></Field>
         {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
         <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? 'Saving…' : 'Finish'}</button>
-        <Link to="/" className="block text-center text-sm font-semibold text-cw-text-2 hover:underline">Skip for now</Link>
+        <Link to="/" className="block py-2 text-center text-sm font-semibold text-cw-text-2 hover:underline">Skip for now</Link>
       </form>
     </div>
   );

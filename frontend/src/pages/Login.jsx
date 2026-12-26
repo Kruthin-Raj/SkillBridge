@@ -120,10 +120,10 @@ export default function Login() {
         </div>
 
         <div className="flex items-center justify-between text-sm">
-          <Link to="/forgot-password" className="font-medium text-freelance hover:underline">
+          <Link to="/forgot-password" className="py-2.5 font-medium text-freelance hover:underline">
             Forgot password?
           </Link>
-          <Link to="/register" className="font-medium text-freelance hover:underline">
+          <Link to="/register" className="py-2.5 font-medium text-freelance hover:underline">
             New here? Register
           </Link>
         </div>

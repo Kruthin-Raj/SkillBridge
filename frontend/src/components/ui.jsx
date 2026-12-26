@@ -168,7 +168,7 @@ export function Modal({ title, onClose, wide = false, children }) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/60 p-3 sm:items-center"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/60 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:items-center"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -177,7 +177,7 @@ export function Modal({ title, onClose, wide = false, children }) {
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`max-h-[90vh] w-full animate-fade-in overflow-y-auto rounded-xl border-2 border-cw-line bg-cw-surface shadow-lift outline-none ${wide ? 'max-w-2xl' : 'max-w-md'}`}
+        className={`max-h-[85dvh] w-full animate-fade-in overflow-y-auto rounded-xl border-2 border-cw-line bg-cw-surface shadow-lift outline-none ${wide ? 'max-w-2xl' : 'max-w-md'}`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-cw-border bg-cw-surface px-5 py-3">
           <h2 className="text-lg font-bold">{title}</h2>

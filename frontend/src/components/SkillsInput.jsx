@@ -22,9 +22,9 @@ export default function SkillsInput({ label, hint, value, onChange, placeholder,
       <label htmlFor={id} className="label">{label}</label>
       <div className="field flex flex-wrap items-center gap-1.5 !py-1.5 focus-within:border-cw-line focus-within:ring-2 focus-within:ring-cw-accent/25">
         {value.map((word) => (
-          <span key={word} className="inline-flex items-center gap-1 rounded-md bg-ink py-1 pl-2.5 pr-1 text-sm font-semibold text-white dark:bg-cw-bg-alt">
+          <span key={word} className="inline-flex items-center gap-1 rounded-md bg-ink pl-2.5 text-sm font-semibold text-white dark:bg-cw-bg-alt">
             {word}
-            <button type="button" aria-label={`Remove ${word}`} onClick={() => onChange(value.filter((v) => v !== word))} className="rounded p-0.5 hover:bg-white/20">
+            <button type="button" aria-label={`Remove ${word}`} onClick={() => onChange(value.filter((v) => v !== word))} className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-white/20">
               <X className="h-3.5 w-3.5" />
             </button>
           </span>

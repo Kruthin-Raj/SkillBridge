@@ -48,12 +48,12 @@ export default function AdminApp() {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 bg-ink px-4 text-white lg:hidden">
+      <header className="sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-3 bg-ink px-4 pt-[env(safe-area-inset-top)] text-white lg:hidden">
         <button type="button" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)} className="-ml-2 p-2">{open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
         <span className="font-display text-lg font-extrabold">Admin</span>
       </header>
 
-      <aside className={`${open ? 'fixed inset-x-0 bottom-0 top-14 z-40 flex' : 'hidden'} flex-col overflow-y-auto bg-ink p-4 text-white lg:sticky lg:top-0 lg:flex lg:h-screen`}>
+      <aside className={`${open ? 'fixed inset-x-0 bottom-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-40 flex pb-[calc(1rem+env(safe-area-inset-bottom))]' : 'hidden'} flex-col overflow-y-auto bg-ink p-4 text-white lg:sticky lg:top-0 lg:flex lg:h-screen`}>
         <Link to="/admin-kkr" className="mb-6 hidden items-center gap-2.5 px-1 lg:flex">
           <Logo size="sm" />
           <span className="font-display text-lg font-extrabold leading-none">SkillBridge<span className="mt-1 block font-sans text-xs font-semibold text-sun">Admin</span></span>

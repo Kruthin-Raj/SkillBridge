@@ -54,7 +54,7 @@ export default function AnnouncementBar() {
               <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap font-bold underline">See more</a>
             ))}
         </p>
-        <button type="button" onClick={close} aria-label="Close announcement" className="shrink-0 rounded p-1 hover:opacity-70">
+        <button type="button" onClick={close} aria-label="Close announcement" className="-my-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-ink/10">
           <X className="h-4 w-4" />
         </button>
       </div>
