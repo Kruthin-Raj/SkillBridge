@@ -283,7 +283,7 @@ All endpoints are prefixed with `/api`. Protected routes require `Authorization:
 ### Authentication & Users
 | Method | Route | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/request-otp` | — | Request a one-time verification code |
+| `POST` | `/api/auth/request-otp` | — | Request a one-time code. `purpose` is `register` (refused if the account exists) or `reset` (refused if it does not) |
 | `POST` | `/api/auth/login` | — | Sign in with email and password |
 | `POST` | `/api/auth/register` | — | Complete new student registration with roll number |
 | `POST` | `/api/auth/reset-password` | — | Verify OTP and set a new password |

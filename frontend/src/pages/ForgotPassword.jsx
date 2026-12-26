@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
@@ -15,9 +15,10 @@ import PasswordInput from '../components/PasswordInput';
 export default function ForgotPassword() {
   const { requestOtp, resetPassword } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [step, setStep] = useState('email'); // 'email' | 'reset'
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(location.state?.email ?? '');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -31,7 +32,7 @@ export default function ForgotPassword() {
     setBusy(true);
 
     try {
-      const result = await requestOtp(email);
+      const result = await requestOtp(email, 'reset');
       setDeliveredByEmail(result.deliveredByEmail);
       setStep('reset');
     } catch (err) {

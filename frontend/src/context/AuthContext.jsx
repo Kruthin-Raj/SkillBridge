@@ -65,7 +65,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('unauthorized', signOut);
   }, [signOut]);
 
-  const requestOtp = useCallback((email) => api.auth.requestOtp(email), []);
+  const requestOtp = useCallback((email, purpose) => api.auth.requestOtp(email, purpose), []);
 
   const loginWithPassword = useCallback(async (email, password) => {
     const { token } = await api.auth.login(email, password);

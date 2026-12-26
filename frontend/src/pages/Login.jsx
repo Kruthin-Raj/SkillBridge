@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, isProfileIncomplete } from '../context/AuthContext';
 import PasswordInput from '../components/PasswordInput';
 import ImageModal from '../components/ImageModal';
@@ -17,8 +17,9 @@ import { cleanErrorMessage } from '../lib/api';
 export default function Login() {
   const { user, loading, loginWithPassword } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(state?.email ?? '');
   const [password, setPassword] = useState('');
   const [errorObj, setErrorObj] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +47,11 @@ export default function Login() {
 
   return (
     <AuthLayout title="Sign in" text="Welcome back. Use your college email address.">
+      {state?.hasAccount && !errorObj && (
+        <p role="status" className="mt-4 rounded-lg bg-sun px-4 py-3 text-sm font-semibold text-ink">
+          You already have an account with this email. Enter your password to sign in, or choose “Forgot password?” to set a new one.
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
           <label htmlFor="email" className="label">
@@ -72,6 +78,7 @@ export default function Login() {
             required
             minLength={6}
             autoComplete="current-password"
+            autoFocus={Boolean(state?.hasAccount)}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter your password"
@@ -120,7 +127,7 @@ export default function Login() {
         </div>
 
         <div className="flex items-center justify-between text-sm">
-          <Link to="/forgot-password" className="py-2.5 font-medium text-freelance hover:underline">
+          <Link to="/forgot-password" state={{ email }} className="py-2.5 font-medium text-freelance hover:underline">
             Forgot password?
           </Link>
           <Link to="/register" className="py-2.5 font-medium text-freelance hover:underline">
