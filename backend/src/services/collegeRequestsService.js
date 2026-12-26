@@ -1,6 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-import crypto from 'crypto';
 import { db, TABLES } from '../db/index.js';
 import { sendMail } from './mailer.js';
 import { env } from '../config/env.js';
@@ -12,30 +9,7 @@ import { ApiError } from '../utils/ApiError.js';
  * @date = 2026-10-17
  */
 
-const CACHE_FILE = path.resolve(process.cwd(), 'data', 'college_requests.json');
-let localRequests = [];
-
-// Load persisted requests cache on startup if exists
-try {
-  if (fs.existsSync(CACHE_FILE)) {
-    const raw = fs.readFileSync(CACHE_FILE, 'utf8');
-    localRequests = JSON.parse(raw);
-  }
-} catch (e) {
-  localRequests = [];
-}
-
-function persistCache() {
-  try {
-    const dir = path.dirname(CACHE_FILE);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(localRequests, null, 2), 'utf8');
-  } catch (err) {
-    // Non-fatal if filesystem is readonly in production/serverless
-  }
-}
+const TABLE = 'college_requests';
 
 const cleanDomain = (domain) =>
   String(domain || '')
@@ -62,74 +36,38 @@ export async function createCollegeRequest({ college_name, college_domain, examp
     };
   }
 
-  // 2. Check if a request for this domain is already pending in DB
-  try {
-    const pendingInDb = await db.findOne('college_requests', { college_domain: domain, status: 'pending' });
-    if (pendingInDb) {
-      return {
-        alreadyPending: true,
-        request: pendingInDb,
-        message: `A request for @${domain} (${pendingInDb.college_name}) has already been submitted and is currently pending admin review.`,
-      };
-    }
-  } catch (_) {
-    // Fallback to local check
-    const pendingLocal = localRequests.find((r) => r.college_domain === domain && r.status === 'pending');
-    if (pendingLocal) {
-      return {
-        alreadyPending: true,
-        request: pendingLocal,
-        message: `A request for @${domain} (${pendingLocal.college_name}) has already been submitted and is currently pending admin review.`,
-      };
-    }
+  // 2. Check if a request for this domain is already pending
+  const pending = await db.findOne(TABLE, { college_domain: domain, status: 'pending' });
+  if (pending) {
+    return {
+      alreadyPending: true,
+      request: pending,
+      message: `A request for @${domain} (${pending.college_name}) has already been submitted and is currently pending admin review.`,
+    };
   }
 
-  const newRecord = {
-    id: crypto.randomUUID(),
+  const request = await db.insert(TABLE, {
     college_name: name,
     college_domain: domain,
     example_email: email,
     notes: cleanNotes,
     status: 'pending',
     admin_reply: '',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  };
-
-  // Try saving to DB first
-  try {
-    const inserted = await db.insert('college_requests', newRecord);
-    if (inserted) {
-      localRequests = [newRecord, ...localRequests.filter((r) => r.id !== newRecord.id)];
-      persistCache();
-      return { request: inserted, created: true };
-    }
-  } catch (err) {
-    console.warn('[CollegeRequests] Supabase table college_requests not ready, using local persistence fallback:', err.message);
-  }
-
-  // Fallback to local JSON storage
-  localRequests = [newRecord, ...localRequests.filter((r) => r.id !== newRecord.id)];
-  persistCache();
-  return { request: newRecord, created: true };
+  });
+  return { request, created: true };
 }
 
 /**
  * Retrieve all college requests for admin review.
  */
-export async function getAllCollegeRequests() {
-  try {
-    const dbRequests = await db.findMany('college_requests', {}, { orderBy: 'created_at', ascending: false, limit: 200 });
-    if (Array.isArray(dbRequests) && dbRequests.length > 0) {
-      // Merge with any local cache
-      const map = new Map();
-      localRequests.forEach((r) => map.set(r.id, r));
-      dbRequests.forEach((r) => map.set(r.id, r));
-      return Array.from(map.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    }
-  } catch (_) {}
+export function getAllCollegeRequests() {
+  return db.findMany(TABLE, {}, { orderBy: 'created_at', ascending: false, limit: 200 });
+}
 
-  return [...localRequests].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+async function findRequest(id) {
+  const request = await db.findOne(TABLE, { id });
+  if (!request) throw ApiError.notFound('College request not found.');
+  return request;
 }
 
 /**
@@ -139,11 +77,7 @@ export async function getAllCollegeRequests() {
  * 3. Dispatches automated congratulations email to the student
  */
 export async function approveCollegeRequest(requestId, adminEmail = env.adminEmail || '') {
-  const requests = await getAllCollegeRequests();
-  const reqItem = requests.find((r) => r.id === requestId);
-  if (!reqItem) {
-    throw ApiError.notFound('College request not found.');
-  }
+  const reqItem = await findRequest(requestId);
 
   const domain = cleanDomain(reqItem.college_domain);
   const name = reqItem.college_name;
@@ -156,17 +90,12 @@ export async function approveCollegeRequest(requestId, adminEmail = env.adminEma
     college = await db.insert(TABLES.colleges, { domain, name });
   }
 
-  // 2. Update request status in DB / local
-  reqItem.status = 'approved';
-  reqItem.admin_reply = 'Approved by administrator.';
-  reqItem.updated_at = now;
-
-  try {
-    await db.update('college_requests', { id: requestId }, { status: 'approved', admin_reply: 'Approved by administrator.', updated_at: now });
-  } catch (_) {}
-
-  localRequests = localRequests.map((r) => (r.id === requestId ? reqItem : r));
-  persistCache();
+  // 2. Update request status
+  const request = await db.update(
+    TABLE,
+    { id: requestId },
+    { status: 'approved', admin_reply: 'Approved by administrator.', updated_at: now }
+  );
 
   // 3. Send automated notification email to the student
   const frontendUrl = process.env.FRONTEND_URL || 'https://skill-bridge-khaki-kappa.vercel.app';
@@ -215,11 +144,12 @@ export async function approveCollegeRequest(requestId, adminEmail = env.adminEma
     </div>
   `;
 
-  sendMail({ to: studentEmail, subject, text, html }).catch((err) => {
+  // Wait for it: a serverless copy can be stopped as soon as it has answered
+  await sendMail({ to: studentEmail, subject, text, html }).catch((err) => {
     console.warn('[CollegeRequests] Failed to send approval email:', err.message);
   });
 
-  return { success: true, college, request: reqItem };
+  return { success: true, college, request };
 }
 
 /**
@@ -228,11 +158,7 @@ export async function approveCollegeRequest(requestId, adminEmail = env.adminEma
  * 2. Sends automated explanation email to the student
  */
 export async function rejectCollegeRequest(requestId, reason = '') {
-  const requests = await getAllCollegeRequests();
-  const reqItem = requests.find((r) => r.id === requestId);
-  if (!reqItem) {
-    throw ApiError.notFound('College request not found.');
-  }
+  const reqItem = await findRequest(requestId);
 
   const name = reqItem.college_name;
   const domain = reqItem.college_domain;
@@ -240,16 +166,7 @@ export async function rejectCollegeRequest(requestId, reason = '') {
   const cleanReason = String(reason || '').trim() || 'This domain could not be verified as an accredited academic institution at this time.';
   const now = new Date().toISOString();
 
-  reqItem.status = 'rejected';
-  reqItem.admin_reply = cleanReason;
-  reqItem.updated_at = now;
-
-  try {
-    await db.update('college_requests', { id: requestId }, { status: 'rejected', admin_reply: cleanReason, updated_at: now });
-  } catch (_) {}
-
-  localRequests = localRequests.map((r) => (r.id === requestId ? reqItem : r));
-  persistCache();
+  const request = await db.update(TABLE, { id: requestId }, { status: 'rejected', admin_reply: cleanReason, updated_at: now });
 
   // Send automated email to student
   const subject = `Update regarding your SkillBridge College Request (${name})`;
@@ -294,22 +211,18 @@ export async function rejectCollegeRequest(requestId, reason = '') {
     </div>
   `;
 
-  sendMail({ to: studentEmail, subject, text, html }).catch((err) => {
+  // Wait for it: a serverless copy can be stopped as soon as it has answered
+  await sendMail({ to: studentEmail, subject, text, html }).catch((err) => {
     console.warn('[CollegeRequests] Failed to send rejection email:', err.message);
   });
 
-  return { success: true, request: reqItem };
+  return { success: true, request };
 }
 
 /**
  * Delete a college access request.
  */
 export async function deleteCollegeRequest(requestId) {
-  try {
-    await db.remove('college_requests', { id: requestId });
-  } catch (_) {}
-
-  localRequests = localRequests.filter((r) => r.id !== requestId);
-  persistCache();
+  await db.remove(TABLE, { id: requestId });
   return { success: true };
 }

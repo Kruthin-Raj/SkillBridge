@@ -21,7 +21,7 @@ where schemaname = 'public'
   and tablename not in (
     'users', 'colleges', 'college_requests', 'listings', 'bids', 'exchanges', 'reviews', 'messages',
     'team_applications', 'admin_actions', 'reports', 'support_tickets', 'support_messages',
-    'saved_listings', 'user_profiles', 'announcements', 'staff_roles', 'audit_logs'
+    'saved_listings', 'user_profiles', 'announcements', 'staff_roles', 'audit_logs', 'otp_codes'
   );
 
 -- 1c. Pictures are stored inside rows, so they are usually what fills the space
@@ -48,6 +48,9 @@ select 'chat messages with pictures', count(*) filter (where content like '%[IMG
 
 -- Activity log entries over 180 days old
 -- delete from public.audit_logs where created_at < now() - interval '180 days';
+
+-- Sign-up and reset codes that were never used
+-- delete from public.otp_codes where expires_at < now();
 
 -- A table from step 1b that you are sure nobody needs
 -- drop table public.table_name_here;
