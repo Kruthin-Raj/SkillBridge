@@ -93,10 +93,9 @@ export default function WorkspaceChat({ listingId }) {
     <div className="card flex flex-col h-[520px]">
       <div className="flex items-center justify-between mb-3 border-b border-cw-border pb-2">
         <h3 className="font-semibold text-cw-text-1 text-sm flex items-center gap-1.5">
-          <span>💬</span>
           <span>Workspace Chat</span>
         </h3>
-        <span className="text-[10px] text-cw-text-3">Auto-updates live</span>
+        <span className="text-xs text-cw-text-3">Updates by itself</span>
       </div>
 
       {error && <p className="mb-2 text-xs text-red-600 bg-red-50 p-1.5 rounded">{error}</p>}
@@ -131,7 +130,7 @@ export default function WorkspaceChat({ listingId }) {
                 <div key={msg.id} className="flex justify-center my-2">
                   <div className="rounded-xl bg-cw-bg-alt/90 border border-cw-accent/30 px-3.5 py-2 text-xs text-cw-text-1 max-w-[90%] shadow-sm text-center">
                     <p className="font-medium">{cleanText || text}</p>
-                    <span className="text-[10px] text-cw-text-3 mt-1 block">
+                    <span className="text-xs text-cw-text-3 mt-1 block">
                       {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
@@ -147,13 +146,13 @@ export default function WorkspaceChat({ listingId }) {
                       {msg.sender.full_name || 'Classmate'}
                     </span>
                   )}
-                  <span className="text-[10px] text-cw-text-3">
+                  <span className="text-xs text-cw-text-3">
                     {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
 
                 <div
-                  className={`rounded-2xl max-w-[85%] text-sm overflow-hidden shadow-sm ${
+                  className={`rounded-xl max-w-[85%] text-sm overflow-hidden shadow-sm ${
                     isMe
                       ? 'bg-cw-accent text-white rounded-tr-sm'
                       : 'bg-cw-bg border border-cw-border text-cw-text-1 rounded-tl-sm'
@@ -201,7 +200,7 @@ export default function WorkspaceChat({ listingId }) {
               setAttachedImage(null);
               if (fileInputRef.current) fileInputRef.current.value = '';
             }}
-            className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow hover:bg-red-600"
+            className="absolute -top-1.5 -right-1.5 bg-red-700 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow hover:bg-red-600"
             title="Remove attachment"
           >
             ✕

@@ -56,6 +56,13 @@ export const memoryDb = {
       .map((row) => ({ ...row }));
   },
 
+  async findByIds(name, ids) {
+    const wanted = new Set(ids);
+    return rowsOf(name)
+      .filter((row) => wanted.has(row.id))
+      .map((row) => ({ ...row }));
+  },
+
   async update(name, where, patch) {
     const row = rowsOf(name).find((candidate) => matches(candidate, where));
     if (!row) return null;
@@ -71,10 +78,10 @@ export const memoryDb = {
   },
 
   async remove(name, where) {
+    // Removes every match, as the real database does
     const rows = rowsOf(name);
-    const index = rows.findIndex((candidate) => matches(candidate, where));
-    if (index === -1) return false;
-    rows.splice(index, 1);
-    return true;
+    const kept = rows.filter((candidate) => !matches(candidate, where));
+    tables.set(name, kept);
+    return kept.length < rows.length;
   },
 };

@@ -4,7 +4,7 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
-import { isAdminEmail, requireAdmin } from '../../middleware/requireAdmin.js';
+import { hasPermission, requirePermission } from '../../middleware/requireAdmin.js';
 
 /**
  * Express API routes for support and helpdesk module.
@@ -116,7 +116,7 @@ router.get(
     const ticket = await db.findOne(TABLES.support_tickets, { id });
     if (!ticket) throw ApiError.notFound('Support ticket not found');
 
-    const isAdmin = isAdminEmail(req.user?.email);
+    const isAdmin = await hasPermission(req.user, 'support');
     if (!isAdmin && ticket.user_id !== req.user.id) {
       throw ApiError.forbidden('You do not have access to this support ticket');
     }
@@ -178,7 +178,7 @@ router.post(
     const ticket = await db.findOne(TABLES.support_tickets, { id });
     if (!ticket) throw ApiError.notFound('Support ticket not found');
 
-    const isAdmin = isAdminEmail(req.user?.email);
+    const isAdmin = await hasPermission(req.user, 'support');
     if (!isAdmin && ticket.user_id !== req.user.id) {
       throw ApiError.forbidden('You do not have permission to message in this ticket');
     }
@@ -231,7 +231,7 @@ router.patch(
     const ticket = await db.findOne(TABLES.support_tickets, { id });
     if (!ticket) throw ApiError.notFound('Support ticket not found');
 
-    const isAdmin = isAdminEmail(req.user?.email);
+    const isAdmin = await hasPermission(req.user, 'support');
     if (!isAdmin && ticket.user_id !== req.user.id) {
       throw ApiError.forbidden('You cannot modify this support ticket status');
     }
@@ -250,7 +250,7 @@ router.patch(
 router.get(
   '/admin/tickets',
   requireAuth,
-  requireAdmin,
+  requirePermission('support'),
   asyncHandler(async (req, res) => {
     const tickets = await db.findMany(
       TABLES.support_tickets,
@@ -301,7 +301,7 @@ router.get(
 router.delete(
   '/admin/tickets/:id',
   requireAuth,
-  requireAdmin,
+  requirePermission('support'),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
     const ticket = await db.findOne(TABLES.support_tickets, { id });

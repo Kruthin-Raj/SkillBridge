@@ -30,13 +30,14 @@ All modes share **one listings table, one public student profile, and one unifie
 - **Typo-Tolerant Smart Search**:
   - Global fuzzy search powered by Damerau-Levenshtein distance and sliding-window token scoring.
   - Automatically matches students, skills, and posts even with typos (e.g., `pyhton` ➔ `Python`, `desgn` ➔ `Design`, `pster` ➔ `Poster`).
-  - Scoped to campus access permissions (`college_id`).
+  - Students only see posts and people from their own college (`college_id`), checked on the server. Visitors who are not signed in see built-in example posts (`frontend/src/lib/demoPosts.js`), never real ones.
   - Search results hub (`/search`) with categorized tabs: **All**, **Students**, and **Posts & Tasks**.
   - In-page live fuzzy filtering on the `/browse` page.
 
 - **Campus Authentication & College Onboarding**:
   - Email OTP verification restricted to verified college email domains (e.g., `@apollouniversity.edu.in`).
   - Roll number verification and custom JWTs with college scoping.
+  - **Campuses**: a college whose branches share one email domain can be split in Admin → Colleges. Each student picks a campus once and only sees that campus; the owner can correct it in Admin → Students. A campus is a row in `colleges` with the domain `<college domain>/<campus>`, so no migration is needed.
   - **College Access Request System**: Students from unlisted campuses can submit a request with their domain and contact email (`/api/colleges/request`); administrators can review, approve, or reject with automated email notifications.
   - Pluggable mail driver (console logger for local dev, SMTP for production).
 
@@ -64,8 +65,15 @@ All modes share **one listings table, one public student profile, and one unifie
   - Public trust scores displayed on verified student profiles.
   - Campus reporting system with administrative review, warning, and blocking tools.
 
-- **Admin Management Panel (`/admin-kkr`)**:
-  - College domain management, active student directory with real-time online/last-seen status, listing moderation, report handling, college request approvals, and live support chat desk.
+- **Admin Panel (`/admin-kkr`)**:
+  - Overview with key numbers, 14-day charts and the queues that need attention.
+  - Pages for students, posts, reports, support, announcements, colleges, staff and activity, with search, filters, sorting and CSV export.
+  - The account in `ADMIN_EMAIL` is the owner. It can give students a staff role: moderator (students, reports, posts), support (tickets) or editor (announcements).
+  - Every staff action is written to the activity log.
+
+- **Student Tools**:
+  - Saved posts, category and budget filters, "Post again", an earnings history and a downloadable copy of your data.
+  - Profile headline, department, links and portfolio, plus notification, privacy and light/dark settings.
 
 - **Automated Dual CI/CD Pipelines**:
   - **Web & Desktop CI**: Automated GitHub Actions workflow compiling frontend assets via `pnpm`, verifying static download binaries, checking backend syntax, compiling Windows `SkillBridge.exe` via .NET `csc.exe`, and publishing desktop artifacts.
@@ -179,6 +187,8 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 The API runs at <http://localhost:4000>. Health check: <http://localhost:4000/health>.
 
+> **Updating an existing Supabase database:** run `backend/db/migrations/2026-12-26_ui_redesign.sql` once in the Supabase SQL editor. Until then, saved posts, profile details, announcements, staff roles and the activity log are kept in server memory and are lost on restart.
+
 ### 2. Frontend Setup
 
 In a second terminal:
@@ -279,8 +289,8 @@ All endpoints are prefixed with `/api`. Protected routes require `Authorization:
 | `POST` | `/api/auth/reset-password` | — | Verify OTP and set a new password |
 | `POST` | `/api/auth/set-password` | ✓ | Change password while authenticated |
 | `GET` | `/api/auth/me` | ✓ | Fetch current authenticated student profile |
-| `GET` | `/api/users/search?q=` | — | Typo-tolerant user and skill search |
-| `GET` | `/api/users/:id` | — | Public student profile, trust score, and reviews |
+| `GET` | `/api/users/search?q=` | ✓ | Typo-tolerant user and skill search |
+| `GET` | `/api/users/:id` | ✓ | Public student profile, trust score, and reviews |
 | `PATCH` | `/api/users/me` | ✓ | Update bio, skills offered, skills wanted, and UPI ID |
 | `PATCH` | `/api/users/me/avatar` | ✓ | Upload/update profile avatar |
 
@@ -300,13 +310,13 @@ All endpoints are prefixed with `/api`. Protected routes require `Authorization:
 ### Unified Search
 | Method | Route | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/search?q=&type=` | — / ✓ | Smart typo-tolerant search across users and listings with campus scoping |
+| `GET` | `/api/search?q=&type=` | ✓ | Smart typo-tolerant search across users and listings with campus scoping |
 
 ### Listings & Collaboration
 | Method | Route | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/listings` | — / ✓ | Browse listings filtered by mode (`freelance`, `exchange`, `team`) |
-| `GET` | `/api/listings/:id` | — / ✓ | Detailed view of a single listing with attachments |
+| `GET` | `/api/listings` | ✓ | Browse listings filtered by mode (`freelance`, `exchange`, `team`) |
+| `GET` | `/api/listings/:id` | ✓ | Detailed view of a single listing with attachments |
 | `POST` | `/api/listings` | ✓ | Create a freelance task, skill swap, or team posting |
 | `PATCH` | `/api/listings/:id` | ✓ | Update listing details and attachments |
 | `PATCH` | `/api/listings/:id/status` | ✓ | Update status (`open`, `in_progress`, `completed`, `cancelled`, `closed`) |
@@ -348,13 +358,28 @@ All endpoints are prefixed with `/api`. Protected routes require `Authorization:
 | `GET` | `/api/notifications` | ✓ | Fetch user notifications list |
 | `GET` | `/api/notifications/stream` | ✓ | Real-time SSE notification stream |
 | `PATCH` | `/api/notifications/read` | ✓ | Mark all notifications as read |
-| `GET` | `/api/reviews?user_id=` | — | Get verified reviews for a student |
+| `GET` | `/api/reviews?user_id=` | ✓ | Get verified reviews for a student |
 | `POST` | `/api/reviews` | ✓ | Submit a review and rating after gig completion |
 | `POST` | `/api/reports` | ✓ | Report a student profile or listing |
+
+### Saved Posts, Profile Details & Announcements
+
+| Method | Endpoint | Auth | Purpose |
+|---|---|---|---|
+| `GET` / `POST` | `/api/saved` | ✓ | List saved posts, or save one |
+| `DELETE` | `/api/saved/:listingId` | ✓ | Remove a saved post |
+| `GET` / `PATCH` | `/api/users/me/details` | ✓ | Headline, portfolio, links, privacy and notification settings |
+| `GET` | `/api/announcements` | - | Announcements that are live now |
+| `GET` / `POST` | `/api/announcements/all`, `/api/announcements` | ✓ (Editor) | List all, or create one |
+| `PUT` / `DELETE` | `/api/announcements/:id` | ✓ (Editor) | Edit or delete one |
 
 ### Admin Operations
 | Method | Route | Auth | Description |
 | --- | --- | --- | --- |
+| `GET` | `/api/admin/overview` | ✓ (Staff) | Key numbers, charts and queues |
+| `GET` | `/api/admin/listings` | ✓ (Moderator) | Every post, whatever its status |
+| `GET` | `/api/admin/activity` | ✓ (Admin) | Log of staff actions |
+| `GET` / `PUT` / `DELETE` | `/api/admin/staff` | ✓ (Admin) | Manage staff roles |
 | `GET` | `/api/admin/users` | ✓ (Admin) | Student directory with real-time online/seen status |
 | `POST` | `/api/admin/users/:id/warn` | ✓ (Admin) | Issue warning with audit message |
 | `POST` | `/api/admin/users/:id/block` | ✓ (Admin) | Block student account |
@@ -365,6 +390,10 @@ All endpoints are prefixed with `/api`. Protected routes require `Authorization:
 | `GET` | `/api/admin/colleges` | ✓ (Admin) | Manage active college institutions |
 | `POST` | `/api/admin/colleges` | ✓ (Admin) | Add new college domain to whitelist |
 | `DELETE` | `/api/admin/colleges/:domain` | ✓ (Admin) | Remove college domain |
+| `POST` | `/api/admin/colleges/:id/campuses` | ✓ (Admin) | Split a college into campuses, or add more |
+| `DELETE` | `/api/admin/campuses/:id` | ✓ (Admin) | Remove a campus; nobody is deleted |
+| `PUT` | `/api/admin/users/:id/campus` | ✓ (Admin) | Correct a student's campus |
+| `PUT` | `/api/users/me/campus` | ✓ | Choose your campus, once |
 | `GET` | `/api/admin/college-requests` | ✓ (Admin) | View pending student college requests |
 | `POST` | `/api/admin/college-requests/:id/approve` | ✓ (Admin) | Approve request and send onboarding email |
 | `POST` | `/api/admin/college-requests/:id/reject` | ✓ (Admin) | Reject request with explanation email |

@@ -9,9 +9,9 @@ import { triggerAppRefresh } from '../hooks/useLiveRefresh';
  */
 
 const OPTIONS = [
-  { value: 'todo', label: 'To Do', color: 'bg-cw-bg text-cw-text-1 border border-cw-border' },
-  { value: 'in_progress', label: 'In Progress', color: 'bg-cw-accent/20 text-cw-accent-light border border-cw-accent/30' },
-  { value: 'review', label: 'Ready for Review', color: 'bg-indigo-900/30 text-indigo-300 border border-indigo-700/50' },
+  { value: 'todo', label: 'To do' },
+  { value: 'in_progress', label: 'Working on it' },
+  { value: 'review', label: 'Ready to check' },
 ];
 
 export default function TaskProgress({ listingId, currentStatus, onUpdate }) {
@@ -33,31 +33,19 @@ export default function TaskProgress({ listingId, currentStatus, onUpdate }) {
     }
   };
 
+  const current = Math.max(0, OPTIONS.findIndex((o) => o.value === currentStatus));
   return (
-    <div className="card">
-      <h3 className="font-semibold text-cw-text-1 mb-3">Task Progress</h3>
-      
-      <div className="flex flex-wrap gap-2">
-        {OPTIONS.map((opt) => {
-          const isActive = currentStatus === opt.value || (!currentStatus && opt.value === 'todo');
-          return (
-            <button
-              key={opt.value}
-              onClick={() => handleUpdate(opt.value)}
-              disabled={loading}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                isActive 
-                  ? opt.color + ' ring-2 ring-offset-1 ring-cw-border ring-offset-cw-surface'
-                  : 'bg-cw-surface border border-cw-border text-cw-text-2 hover:bg-cw-bg-alt hover:text-cw-text-1'
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+    <section className="card">
+      <h2 className="mb-3 text-xl font-bold">Progress</h2>
+      <div role="group" aria-label="Task progress" className="grid grid-cols-3 gap-2">
+        {OPTIONS.map((opt, i) => (
+          <button key={opt.value} type="button" aria-pressed={i === current} disabled={loading} onClick={() => handleUpdate(opt.value)} className="group text-left">
+            <span className={`block h-2.5 rounded-full ${i <= current ? 'bg-cw-accent' : 'bg-cw-bg-alt group-hover:bg-cw-border'}`} />
+            <span className={`mt-2 block py-1 text-sm ${i === current ? 'font-bold' : 'text-cw-text-2'}`}>{opt.label}</span>
+          </button>
+        ))}
       </div>
-      
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-    </div>
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{error}</p>}
+    </section>
   );
 }

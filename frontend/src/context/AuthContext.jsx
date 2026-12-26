@@ -8,6 +8,7 @@ import { api, tokenStore } from '../lib/api';
  */
 
 const AuthContext = createContext(null);
+const NO_STAFF = { role: null, permissions: [] };
 
 /** Returns true if the profile is considered "empty" and needs setup. */
 export function isProfileIncomplete(user) {
@@ -17,6 +18,36 @@ export function isProfileIncomplete(user) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [staff, setStaff] = useState(NO_STAFF);
+
+  const [college, setCollege] = useState(null);
+
+  /** Loads the account, the admin sections it may open and its college. The server checks again on every request. */
+  const loadMe = useCallback(async () => {
+    const me = await api.auth.me();
+    setStaff(me.staff || NO_STAFF);
+    setCollege(me.college || null);
+    setUser(me.user);
+    return me.user;
+  }, []);
+  const signOut = useCallback(() => {
+    tokenStore.clear();
+    setUser(null);
+    setStaff(NO_STAFF);
+    setCollege(null);
+  }, []);
+  const startSession = useCallback(
+    async (token) => {
+      tokenStore.set(token);
+      try {
+        return await loadMe();
+      } catch (err) {
+        signOut();
+        throw err;
+      }
+    },
+    [loadMe, signOut]
+  );
 
   useEffect(() => {
     if (!tokenStore.get()) {
@@ -24,59 +55,48 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    api.auth
-      .me()
-      .then(({ user: me }) => setUser(me))
+    loadMe()
       .catch(() => tokenStore.clear())
       .finally(() => setLoading(false));
+  }, [loadMe]);
 
-    const handleUnauthorized = () => {
-      setUser(null);
-      tokenStore.clear();
-    };
-
-    window.addEventListener('unauthorized', handleUnauthorized);
-    return () => window.removeEventListener('unauthorized', handleUnauthorized);
-  }, []);
+  useEffect(() => {
+    window.addEventListener('unauthorized', signOut);
+    return () => window.removeEventListener('unauthorized', signOut);
+  }, [signOut]);
 
   const requestOtp = useCallback((email) => api.auth.requestOtp(email), []);
 
   const loginWithPassword = useCallback(async (email, password) => {
-    const { token, user: me } = await api.auth.login(email, password);
-    tokenStore.set(token);
-    setUser(me);
-    return { isNewUser: isProfileIncomplete(me) };
-  }, []);
+    const { token } = await api.auth.login(email, password);
+    return { isNewUser: isProfileIncomplete(await startSession(token)) };
+  }, [startSession]);
 
   const register = useCallback(async (email, password, code, rollNumber) => {
-    const { token, user: me } = await api.auth.register(email, password, code, rollNumber);
-    tokenStore.set(token);
-    setUser(me);
-  }, []);
+    const { token } = await api.auth.register(email, password, code, rollNumber);
+    await startSession(token);
+  }, [startSession]);
 
   const resetPassword = useCallback(async (email, code, password) => {
-    const { token, user: me } = await api.auth.resetPassword(email, code, password);
-    tokenStore.set(token);
-    setUser(me);
-  }, []);
-
-  const signOut = useCallback(() => {
-    tokenStore.clear();
-    setUser(null);
-  }, []);
+    const { token } = await api.auth.resetPassword(email, code, password);
+    await startSession(token);
+  }, [startSession]);
 
   const value = useMemo(
     () => ({
       user,
       setUser,
       loading,
+      staff,
+      college,
+      setCollege,
       requestOtp,
       loginWithPassword,
       register,
       resetPassword,
       signOut,
     }),
-    [user, loading, requestOtp, loginWithPassword, register, resetPassword, signOut]
+    [user, loading, staff, college, requestOtp, loginWithPassword, register, resetPassword, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

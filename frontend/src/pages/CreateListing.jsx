@@ -1,7 +1,14 @@
-import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ImagePlus, X } from 'lucide-react';
+import ListingCard from '../components/ListingCard';
 import ModeToggle from '../components/ModeToggle';
+import SkillsInput from '../components/SkillsInput';
+import { Field, MODES, PageHeading } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { CATEGORIES } from '../lib/categories';
 import { compressImage } from '../utils/imageCompressor';
 
 /**
@@ -10,312 +17,181 @@ import { compressImage } from '../utils/imageCompressor';
  * @date = 2026-08-22
  */
 
-const emptyForm = {
-  title: '',
-  description: '',
-  tags: '',
-  budget: '',
-  deadline: '',
-  skill_offered: '',
-  skill_wanted: '',
-  people_required: '1',
+const EMPTY = { title: '', description: '', tags: [], budget: '', deadline: '', skill_offered: '', skill_wanted: '', people_required: '1' };
+const COPY = {
+  freelance: ['Design a poster for our tech fest', 'What needs doing, the size or length, and what you will provide'],
+  exchange: ['I can teach Python and want to learn Figma', 'Your level, how often you want to meet, and where'],
+  team: ['Looking for 3 people for a hackathon', 'The event or project, the roles you need, and the time it takes'],
 };
+const BUDGETS = [200, 500, 1000, 2500];
+
+const localDate = (days) => {
+  const d = new Date(Date.now() + days * 86400000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+/** The end of the chosen day, so a task due today is still open today. */
+const endOfDay = (date) => new Date(`${date}T23:59:00`).toISOString();
 
 export default function CreateListing() {
+  const { user } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
-  const fileInputRef = useRef(null);
-  const [mode, setMode] = useState('freelance');
-  const [form, setForm] = useState(emptyForm);
-  const [imagePreview, setImagePreview] = useState('');
-  const [imageBase64, setImageBase64] = useState('');
+  const [params] = useSearchParams();
+  const fileInput = useRef(null);
+  const [mode, setMode] = useState(params.get('mode') in MODES ? params.get('mode') : 'freelance');
+  const [form, setForm] = useState(EMPTY);
+  const [image, setImage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value?.target ? value.target.value : value }));
 
-  const update = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+  // "Post again" fills the form from an earlier post
+  const from = params.get('from');
+  useEffect(() => {
+    if (!from) return;
+    api.listings
+      .get(from)
+      .then(({ listing: l }) => {
+        setMode(l.mode);
+        setImage(l.image_url || '');
+        setForm({
+          ...EMPTY,
+          title: l.title,
+          description: l.description,
+          tags: l.tags ?? [],
+          budget: String(l.budget ?? ''),
+          skill_offered: l.skill_offered ?? '',
+          skill_wanted: l.skill_wanted ?? '',
+          people_required: String(l.people_required ?? 1),
+        });
+      })
+      .catch((err) => toast(err.message, 'error'));
+  }, [from, toast]);
 
-  const handleImageChange = async (event) => {
+  const chooseImage = async (event) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
-
     setError('');
-    
     try {
-      const compressedDataUrl = await compressImage(file);
-      setImagePreview(compressedDataUrl);
-      setImageBase64(compressedDataUrl);
+      setImage(await compressImage(file));
     } catch (err) {
-      setError(err.message || 'Failed to process image');
+      setError(err.message || 'Could not use that picture');
     }
   };
 
-  const removeImage = () => {
-    setImagePreview('');
-    setImageBase64('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  const toggleCategory = (label) => {
+    const on = form.tags.includes(label);
+    if (!on && form.tags.length >= 10) return;
+    set('tags')(on ? form.tags.filter((t) => t !== label) : [label, ...form.tags]);
   };
 
-  const buildPayload = () => {
-    const base = {
-      mode,
-      title: form.title.trim(),
-      description: form.description.trim(),
-      tags: form.tags
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-      image_url: imageBase64,
-    };
+  const extras = useMemo(() => {
+    if (mode === 'freelance') return { budget: Number(form.budget), deadline: form.deadline && endOfDay(form.deadline) };
+    if (mode === 'team') return { people_required: Number(form.people_required), deadline: form.deadline && endOfDay(form.deadline) };
+    return { skill_offered: form.skill_offered.trim(), skill_wanted: form.skill_wanted.trim() };
+  }, [mode, form]);
 
-    if (mode === 'freelance') {
-      return {
-        ...base,
-        budget: Number(form.budget),
-        // The API expects a full ISO date-time; the input gives a plain date.
-        deadline: new Date(form.deadline).toISOString(),
-      };
-    }
-
-    if (mode === 'exchange') {
-      return {
-        ...base,
-        skill_offered: form.skill_offered.trim(),
-        skill_wanted: form.skill_wanted.trim(),
-      };
-    }
-    
-    if (mode === 'team') {
-      return {
-        ...base,
-        people_required: Number(form.people_required),
-        deadline: new Date(form.deadline).toISOString(),
-      };
-    }
-    return base;
-  };
-
-  const handleSubmit = async (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     setError('');
     setSaving(true);
-
     try {
-      const { listing } = await api.listings.create(buildPayload());
+      const { listing } = await api.listings.create({ mode, title: form.title.trim(), description: form.description.trim(), tags: form.tags, image_url: image, ...extras });
+      toast('Your post is live');
       navigate(`/listings/${listing.id}`);
     } catch (err) {
       setError(err.message);
-    } finally {
       setSaving(false);
     }
   };
 
+  const deadlineField = (
+    <Field label="Deadline"><input type="date" required min={localDate(0)} value={form.deadline} onChange={set('deadline')} className="field" /></Field>
+  );
+  const preview = {
+    ...extras,
+    id: 'preview',
+    mode,
+    status: 'open',
+    title: form.title || COPY[mode][0],
+    description: form.description || COPY[mode][1],
+    tags: form.tags,
+    image_url: image,
+    skill_offered: extras.skill_offered || 'Your skill',
+    skill_wanted: extras.skill_wanted || 'Their skill',
+    created_at: new Date().toISOString(),
+    owner: user,
+  };
+
   return (
-    <div className="mx-auto max-w-xl">
-      <h1 className="text-2xl font-bold">Post a listing</h1>
-      <p className="mt-2 text-sm text-cw-text-2">
-        Choose whether you are paying for work or swapping a skill.
-      </p>
+    <div>
+      <PageHeading title="Create a post">Clear posts with a picture and a fair budget get answers sooner.</PageHeading>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <form onSubmit={submit} className="card space-y-6 sm:!p-7">
+          <div>
+            <p className="label">What do you need?</p>
+            <ModeToggle mode={mode} onChange={setMode} />
+          </div>
+          <Field label="Title" hint={`${form.title.length} of 120 characters`}><input required minLength={5} maxLength={120} value={form.title} onChange={set('title')} placeholder={COPY[mode][0]} className="field" /></Field>
+          <Field label="Description"><textarea required minLength={10} maxLength={2000} rows={5} value={form.description} onChange={set('description')} placeholder={COPY[mode][1]} className="field" /></Field>
 
-      <div className="mt-4">
-        <ModeToggle mode={mode} onChange={setMode} />
-      </div>
-
-      <form onSubmit={handleSubmit} className="card mt-6 space-y-4">
-        <div>
-          <label htmlFor="title" className="label">
-            Title
-          </label>
-          <input
-            id="title"
-            required
-            minLength={5}
-            value={form.title}
-            onChange={update('title')}
-            placeholder={
-              mode === 'freelance'
-                ? 'Design a poster for our tech fest'
-                : mode === 'team' ? 'Looking for 3 people for hackathon' : 'I can teach Python, I want to learn Figma'
-            }
-            className="field"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="description" className="label">
-            Description
-          </label>
-          <textarea
-            id="description"
-            required
-            minLength={10}
-            rows={4}
-            value={form.description}
-            onChange={update('description')}
-            className="field"
-          />
-        </div>
-
-        {/* Image upload */}
-        <div>
-          <label className="label">
-            Image <span className="font-normal text-cw-text-3">(optional, max 200 KB)</span>
-          </label>
-          {imagePreview ? (
-            <div className="relative rounded-lg overflow-hidden border border-cw-border">
-              <img
-                src={imagePreview}
-                alt="Preview"
-                className="w-full max-h-48 object-cover"
-              />
-              <button
-                type="button"
-                onClick={removeImage}
-                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full
-                           bg-black/50 text-white text-sm hover:bg-black/70 transition"
-                title="Remove image"
-              >
-                ✕
-              </button>
+          {mode === 'freelance' && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <Field label="Budget (₹)"><input type="number" inputMode="numeric" min={1} max={100000} step={1} required value={form.budget} onChange={set('budget')} className="field" /></Field>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {BUDGETS.map((b) => <button key={b} type="button" onClick={() => set('budget')(String(b))} className="chip min-h-[1.75rem] hover:border-cw-line">₹{b.toLocaleString('en-IN')}</button>)}
+                </div>
+              </div>
+              {deadlineField}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed
-                         border-cw-border py-6 text-sm text-cw-text-2 transition
-                         hover:border-cw-text-3 hover:text-cw-text-1"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-                <polyline points="21 15 16 10 5 21" />
-              </svg>
-              Click to add a photo
-            </button>
           )}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageChange}
-            className="hidden"
-          />
-        </div>
+          {mode === 'exchange' && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Skill you can teach"><input required minLength={2} maxLength={40} value={form.skill_offered} onChange={set('skill_offered')} placeholder="Python" className="field" /></Field>
+              <Field label="Skill you want to learn"><input required minLength={2} maxLength={40} value={form.skill_wanted} onChange={set('skill_wanted')} placeholder="Figma" className="field" /></Field>
+            </div>
+          )}
+          {mode === 'team' && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="People you need"><input type="number" inputMode="numeric" min={1} max={100} required value={form.people_required} onChange={set('people_required')} className="field" /></Field>
+              {deadlineField}
+            </div>
+          )}
 
-        {mode === 'freelance' ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="budget" className="label">
-                Budget (₹)
-              </label>
-              <input
-                id="budget"
-                type="number"
-                min={1}
-                required
-                value={form.budget}
-                onChange={update('budget')}
-                className="field"
-              />
+          <fieldset>
+            <legend className="label">Category</legend>
+            <div className="flex flex-wrap gap-2">
+              {CATEGORIES.map(({ key, label, icon: Icon }) => (
+                <button key={key} type="button" aria-pressed={form.tags.includes(label)} onClick={() => toggleCategory(label)} className={`chip-toggle ${form.tags.includes(label) ? 'chip-toggle-on' : ''}`}><Icon className="h-4 w-4" aria-hidden="true" /> {label}</button>
+              ))}
             </div>
-            <div>
-              <label htmlFor="deadline" className="label">
-                Deadline
-              </label>
-              <input
-                id="deadline"
-                type="date"
-                required
-                value={form.deadline}
-                onChange={update('deadline')}
-                className="field"
-              />
-            </div>
+          </fieldset>
+          <SkillsInput label="Tags (optional)" hint="Up to 10. Press Enter after each one." placeholder="poster" max={10} maxLength={30} value={form.tags} onChange={set('tags')} />
+
+          <div>
+            <p className="label">Picture (optional)</p>
+            {image ? (
+              <div className="relative overflow-hidden rounded-xl border border-cw-border">
+                <img src={image} alt="Your chosen picture" className="max-h-60 w-full object-cover" />
+                <button type="button" onClick={() => setImage('')} aria-label="Remove picture" className="absolute right-2 top-2 rounded-full bg-ink p-2 text-white"><X className="h-4 w-4" /></button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => fileInput.current.click()} className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-cw-border py-8 text-sm font-semibold text-cw-text-2 hover:border-cw-line"><ImagePlus className="h-6 w-6" /> Add a picture</button>
+            )}
+            <input ref={fileInput} type="file" accept="image/*" onChange={chooseImage} className="hidden" />
           </div>
-        ) : mode === 'exchange' ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="skill_offered" className="label">
-                Skill you can teach
-              </label>
-              <input
-                id="skill_offered"
-                required
-                value={form.skill_offered}
-                onChange={update('skill_offered')}
-                placeholder="Python"
-                className="field"
-              />
-            </div>
-            <div>
-              <label htmlFor="skill_wanted" className="label">
-                Skill you want to learn
-              </label>
-              <input
-                id="skill_wanted"
-                required
-                value={form.skill_wanted}
-                onChange={update('skill_wanted')}
-                placeholder="Figma"
-                className="field"
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="people_required" className="label">
-                Number of people required
-              </label>
-              <input
-                id="people_required"
-                type="number"
-                min="1"
-                max="100"
-                required
-                value={form.people_required}
-                onChange={update('people_required')}
-                className="field"
-              />
-            </div>
-            <div>
-              <label htmlFor="deadline" className="label">
-                Deadline
-              </label>
-              <input
-                id="deadline"
-                type="date"
-                required
-                value={form.deadline}
-                onChange={update('deadline')}
-                className="field"
-              />
-            </div>
-          </div>
-        )}
 
-        <div>
-          <label htmlFor="tags" className="label">
-            Tags <span className="font-normal text-cw-text-3">(comma separated)</span>
-          </label>
-          <input
-            id="tags"
-            value={form.tags}
-            onChange={update('tags')}
-            placeholder="design, urgent"
-            className="field"
-          />
-        </div>
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
+          <button type="submit" disabled={saving} className="btn-primary h-12 w-full text-base">{saving ? 'Posting…' : 'Publish post'}</button>
+        </form>
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
-
-        <button type="submit" disabled={saving} className="btn-primary w-full">
-          {saving ? 'Posting…' : 'Post listing'}
-        </button>
-      </form>
+        <aside aria-label="Preview" className="hidden lg:sticky lg:top-24 lg:block">
+          <h2 className="mb-3 text-lg font-bold">Preview</h2>
+          <div inert="" aria-hidden="true"><ListingCard listing={preview} /></div>
+        </aside>
+      </div>
     </div>
   );
 }

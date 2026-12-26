@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth, isProfileIncomplete } from '../context/AuthContext';
 import PasswordInput from '../components/PasswordInput';
-import Logo from '../components/Logo';
+import AuthLayout from '../components/AuthLayout';
 import RequestCollegeModal from '../components/RequestCollegeModal';
 
 /**
@@ -85,17 +85,7 @@ export default function Register() {
 
   if (step === 'otp') {
     return (
-      <div className="mx-auto max-w-md animate-fade-in">
-        <div className="flex items-center gap-3 mb-4">
-          <Logo size="md" />
-          <div>
-            <h1 className="text-2xl font-bold">Verify your email</h1>
-            <p className="text-xs text-cw-text-2 mt-0.5">
-              Code sent to <strong>{email}</strong>
-            </p>
-          </div>
-        </div>
-
+      <AuthLayout title="Check your email" text={<>We sent a 6-digit code to <strong>{email}</strong>.</>}>
         {deliveredByEmail === false && (
           <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             Development mode: the email was not actually sent. Look for the code in the
@@ -103,7 +93,7 @@ export default function Register() {
           </p>
         )}
 
-        <form onSubmit={handleVerify} className="card mt-6 space-y-4">
+        <form onSubmit={handleVerify} className="mt-6 space-y-4">
           <div>
             <label htmlFor="code" className="label">
               6-digit code
@@ -148,23 +138,13 @@ export default function Register() {
             {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
           </button>
         </form>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="mx-auto max-w-md animate-fade-in">
-      <div className="flex items-center gap-3 mb-4">
-        <Logo size="md" />
-        <div>
-          <h1 className="text-2xl font-bold">Create your account</h1>
-          <p className="text-xs text-cw-text-2 mt-0.5">
-            Only verified college email addresses can register
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSendOtp} className="card mt-6 space-y-4">
+    <AuthLayout title="Create your account" text="Free for students with a verified college email address.">
+        <form onSubmit={handleSendOtp} className="mt-6 space-y-4">
         <div>
           <label htmlFor="reg-email" className="label">College email</label>
           <input
@@ -227,7 +207,7 @@ export default function Register() {
                 onClick={() => setIsRequestModalOpen(true)}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-cw-accent hover:underline bg-cw-accent/10 px-2.5 py-1.5 rounded-lg transition-colors"
               >
-                🎓 Request access for your college →
+                Request access for your college →
               </button>
             )}
           </div>
@@ -248,7 +228,7 @@ export default function Register() {
           </button>
         </div>
 
-        <p className="text-[11px] text-cw-text-3 text-center">
+        <p className="text-xs text-cw-text-3 text-center">
           By registering, you agree to our{' '}
           <Link to="/privacy" className="underline hover:text-cw-text-1">
             Privacy Policy
@@ -273,6 +253,6 @@ export default function Register() {
         onClose={() => setIsRequestModalOpen(false)}
         initialEmail={email}
       />
-    </div>
+    </AuthLayout>
   );
 }

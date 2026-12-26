@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { db, TABLES } from '../../db/index.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { getLiveAnnouncements } from '../announcements/announcements.routes.js';
+import { getDetails } from '../../utils/userProfile.js';
 
 /**
  * Express API routes for notifications module.
@@ -20,7 +22,12 @@ async function buildNotifications(userId) {
 
   const [user, myListings, myBids, exchanges, myTeamApps, adminActions] = await Promise.all([
     db.findOne(TABLES.users, { id: userId }),
-    db.findMany(TABLES.listings, { owner_id: userId }, { limit: 100 }),
+    db.findMany(
+      TABLES.listings,
+      { owner_id: userId },
+      // Pictures live in the row, so they are left out of a query that runs all day
+      { limit: 100, columns: 'id, title, mode, status, created_at, updated_at' }
+    ),
     db.findMany(TABLES.bids, { bidder_id: userId }, { limit: 100 }),
     db.findMany(TABLES.exchanges, { owner_id: userId }, { limit: 100 }),
     db.findMany('team_applications', { applicant_id: userId }, { limit: 100 }).catch(() => []),
@@ -205,8 +212,24 @@ async function buildNotifications(userId) {
   }
 
   // Sort newest first
-  notifications.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  return notifications;
+  const [announcements, details] = await Promise.all([getLiveAnnouncements(), getDetails(userId)]);
+  for (const a of announcements) {
+    const at = a.starts_at || a.created_at;
+    notifications.push({
+      id: `announcement-${a.id}`,
+      type: 'announcement',
+      message: a.body ? `${a.title}: ${a.body}` : a.title,
+      link_url: a.link_url || undefined,
+      created_at: at,
+      read: new Date(at) <= lastRead,
+    });
+  }
+
+  // Types the student switched off in Settings. Messages from admins always arrive.
+  const muted = new Set(details.muted_types);
+  const wanted = notifications.filter((n) => !muted.has(n.type));
+  wanted.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  return wanted;
 }
 
 /** GET /api/notifications — all events relevant to the signed-in user. */

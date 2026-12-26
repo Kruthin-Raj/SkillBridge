@@ -20,7 +20,7 @@ import {
  * Row Level Security, so this module must never be imported by the frontend.
  * Every request is authorised in our own middleware before it reaches here.
  */
-export const supabase = createClient(env.supabase.url, env.supabase.serviceKey, {
+const supabase = createClient(env.supabase.url, env.supabase.serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
@@ -88,8 +88,8 @@ export const supabaseDb = {
 
   async findMany(table, where = {}, options = {}) {
     try {
-      const { orderBy = 'created_at', ascending = false, limit = 50 } = options;
-      const { data, error } = await applyWhere(supabase.from(table).select('*'), where)
+      const { orderBy = 'created_at', ascending = false, limit = 50, columns = '*' } = options;
+      const { data, error } = await applyWhere(supabase.from(table).select(columns), where)
         .order(orderBy, { ascending })
         .limit(limit);
       if (error) {
@@ -100,6 +100,23 @@ export const supabaseDb = {
     } catch (err) {
       if (err instanceof ApiError) throw err;
       if (isMissingTable(err)) return memoryDb.findMany(table, where, options);
+      fail(err);
+    }
+  },
+
+  /** Loads many rows in one request instead of one request each. */
+  async findByIds(table, ids, columns = '*') {
+    if (!ids.length) return [];
+    try {
+      const { data, error } = await supabase.from(table).select(columns).in('id', ids);
+      if (error) {
+        if (isMissingTable(error)) return memoryDb.findByIds(table, ids);
+        fail(error);
+      }
+      return data ?? [];
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      if (isMissingTable(err)) return memoryDb.findByIds(table, ids);
       fail(err);
     }
   },

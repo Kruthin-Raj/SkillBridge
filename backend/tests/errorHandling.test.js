@@ -138,13 +138,16 @@ test('POST /api/exchanges prevents duplicate swap proposals cleanly with 409', a
   Object.assign(db, memoryDb);
   assert.equal(db.kind, 'memory');
 
+  const college = await db.insert(TABLES.colleges, { domain: 'apollouniversity.edu.in', name: 'Apollo University' });
   const owner = await db.insert(TABLES.users, {
     email: 'owner@apollouniversity.edu.in',
+    college_id: college.id,
     full_name: 'Owner Student',
     is_blocked: false,
   });
   const proposer = await db.insert(TABLES.users, {
     email: 'proposer@apollouniversity.edu.in',
+    college_id: college.id,
     full_name: 'Proposer Student',
     is_blocked: false,
   });
@@ -152,6 +155,7 @@ test('POST /api/exchanges prevents duplicate swap proposals cleanly with 409', a
     owner_id: owner.id,
     mode: 'exchange',
     title: 'Teach React for Python',
+    college_id: college.id,
     description: 'Looking to swap React tutoring for Python basics',
     skill_offered: 'React',
     skill_wanted: 'Python',
@@ -336,8 +340,10 @@ test('Reviews API handles image fallback, rating recalculation, and reviewer/lis
     return baseInsert(table, row);
   };
 
+  const college = await db.insert(TABLES.colleges, { domain: 'apollouniversity.edu.in', name: 'Apollo University' });
   const owner = await db.insert(TABLES.users, {
     email: 'rev-owner@apollouniversity.edu.in',
+    college_id: college.id,
     full_name: 'Review Owner',
     is_blocked: false,
     rating_average: 0,
@@ -345,6 +351,7 @@ test('Reviews API handles image fallback, rating recalculation, and reviewer/lis
   });
   const worker = await db.insert(TABLES.users, {
     email: 'rev-worker@apollouniversity.edu.in',
+    college_id: college.id,
     full_name: 'Review Worker',
     is_blocked: false,
     rating_average: 0,
@@ -354,6 +361,7 @@ test('Reviews API handles image fallback, rating recalculation, and reviewer/lis
     owner_id: owner.id,
     mode: 'freelance',
     title: 'Build Campus Poster',
+    college_id: college.id,
     description: 'Design an event poster',
     budget: 300,
     deadline: new Date(Date.now() + 86400000).toISOString(),
@@ -399,9 +407,9 @@ test('Reviews API handles image fallback, rating recalculation, and reviewer/lis
 
     // Check by reviewee (Received), by reviewer (Given), and by listing
     const [receivedRes, givenRes, listingRevRes] = await Promise.all([
-      fetch(`${baseUrl}/api/reviews?user_id=${worker.id}`),
-      fetch(`${baseUrl}/api/reviews?reviewer_id=${owner.id}`),
-      fetch(`${baseUrl}/api/reviews?listing_id=${listing.id}`),
+      fetch(`${baseUrl}/api/reviews?user_id=${worker.id}`, { headers: { Authorization: `Bearer ${ownerToken}` } }),
+      fetch(`${baseUrl}/api/reviews?reviewer_id=${owner.id}`, { headers: { Authorization: `Bearer ${ownerToken}` } }),
+      fetch(`${baseUrl}/api/reviews?listing_id=${listing.id}`, { headers: { Authorization: `Bearer ${ownerToken}` } }),
     ]);
 
     assert.equal(receivedRes.status, 200);

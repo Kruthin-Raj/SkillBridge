@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
+import { isCampus } from '../../utils/campus.js';
 import { createCollegeRequest } from '../../services/collegeRequestsService.js';
 
 /**
@@ -34,7 +35,8 @@ router.get(
       {},
       { orderBy: 'name', ascending: true, limit: 200 }
     );
-    res.json({ colleges });
+    // Campuses are chosen after signing in, so the public list has only the colleges
+    res.json({ colleges: colleges.filter((c) => !isCampus(c)) });
   })
 );
 

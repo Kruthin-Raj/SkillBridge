@@ -85,9 +85,11 @@ export default function WorkspaceReview({ listingId, reviewee, onReviewSubmitted
               <button
                 key={star}
                 type="button"
+                aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+                aria-pressed={star === rating}
                 onClick={() => setRating(star)}
-                className={`text-2xl focus:outline-none transition-colors ${
-                  star <= rating ? 'text-amber-400' : 'text-cw-border hover:text-amber-200'
+                className={`p-1 text-3xl leading-none transition-colors ${
+                  star <= rating ? 'text-[#d97706]' : 'text-cw-text-3 hover:text-[#d97706]'
                 }`}
               >
                 ★
@@ -132,7 +134,7 @@ export default function WorkspaceReview({ listingId, reviewee, onReviewSubmitted
                     setImageUrl('');
                     if (fileInputRef.current) fileInputRef.current.value = '';
                   }}
-                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-red-600"
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-700 text-white text-xs font-bold flex items-center justify-center"
                   title="Remove image"
                 >
                   ✕

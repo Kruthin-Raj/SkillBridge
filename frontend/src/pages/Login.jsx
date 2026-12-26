@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth, isProfileIncomplete } from '../context/AuthContext';
 import PasswordInput from '../components/PasswordInput';
 import ImageModal from '../components/ImageModal';
-import Logo from '../components/Logo';
+import AuthLayout from '../components/AuthLayout';
 import RequestCollegeModal from '../components/RequestCollegeModal';
 import { cleanErrorMessage } from '../lib/api';
 
@@ -13,7 +13,6 @@ import { cleanErrorMessage } from '../lib/api';
  * @date = 2026-08-22
  */
 
-// removed COLLEGE_DOMAIN
 
 export default function Login() {
   const { user, loading, loginWithPassword } = useAuth();
@@ -46,18 +45,8 @@ export default function Login() {
   };
 
   return (
-    <div className="mx-auto max-w-md animate-fade-in">
-      <div className="flex items-center gap-3 mb-4">
-        <Logo size="md" />
-        <div>
-          <h1 className="text-2xl font-bold">Sign in to SkillBridge</h1>
-          <p className="text-xs text-cw-text-2 mt-0.5">
-            Verified campus peer freelancing &amp; skill exchange
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="card mt-6 space-y-4">
+    <AuthLayout title="Sign in" text="Welcome back. Use your college email address.">
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
           <label htmlFor="email" className="label">
             College email
@@ -98,7 +87,7 @@ export default function Login() {
                 onClick={() => setIsRequestModalOpen(true)}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-cw-accent hover:underline bg-cw-accent/10 px-2.5 py-1.5 rounded-lg transition-colors"
               >
-                🎓 Request access for your college →
+                 Request access for your college →
               </button>
             )}
             {errorObj.details?.image_url && (
@@ -149,6 +138,6 @@ export default function Login() {
         onClose={() => setIsRequestModalOpen(false)}
         initialEmail={email}
       />
-    </div>
+    </AuthLayout>
   );
 }

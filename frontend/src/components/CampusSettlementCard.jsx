@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { formatINR } from '../lib/format';
 import { triggerAppRefresh } from '../hooks/useLiveRefresh';
 import ImageModal from './ImageModal';
 
@@ -19,6 +21,7 @@ export default function CampusSettlementCard({
   freelancer,
   onNotifyChat,
 }) {
+  const toast = useToast();
   const amount = acceptedBid?.amount || listing.budget || 0;
   const isFreelancer = currentUser && freelancer && currentUser.id === freelancer.id;
   const isTaskCompleted = listing.status === 'completed';
@@ -178,7 +181,7 @@ export default function CampusSettlementCard({
     api.listings.updateSettlement(listing.id, { upi_id: clean }).catch(() => {});
     triggerAppRefresh();
     if (onNotifyChat && clean) {
-      onNotifyChat(`💳 Freelancer updated receiving UPI ID to: ${clean}`);
+      onNotifyChat(`Freelancer updated receiving UPI ID to: ${clean}`);
     }
   };
 
@@ -192,7 +195,7 @@ export default function CampusSettlementCard({
       setSettlement((prev) => ({ ...prev, qrUrl: dataUrl }));
       triggerAppRefresh();
       if (onNotifyChat) {
-        onNotifyChat(`📷 Freelancer uploaded a UPI QR Code for payment.`);
+        onNotifyChat(`Freelancer uploaded a UPI QR Code for payment.`);
       }
     };
     reader.readAsDataURL(file);
@@ -215,8 +218,8 @@ export default function CampusSettlementCard({
     if (onNotifyChat) {
       const msg =
         chosenMethod === 'cash'
-          ? `💵 Payment Notice: Task owner marked ₹${amount} as paid in Cash. Please verify and confirm below!`
-          : `💳 Payment Notice: Task owner marked ₹${amount} as sent via UPI. Please check your GPay/PhonePe and confirm!`;
+          ? `Payment Notice: Task owner marked ₹${amount} as paid in Cash. Please verify and confirm below!`
+          : `Payment Notice: Task owner marked ₹${amount} as sent via UPI. Please check your GPay/PhonePe and confirm!`;
       onNotifyChat(msg);
     }
   };
@@ -237,8 +240,8 @@ export default function CampusSettlementCard({
     if (onNotifyChat) {
       const msg =
         newMethod === 'cash'
-          ? `🔄 Payment Update: Task owner changed settlement method to 💵 Cash in Person (₹${amount}).`
-          : `🔄 Payment Update: Task owner changed settlement method to 💳 UPI Transfer (₹${amount}).`;
+          ? `Payment Update: Task owner changed settlement method to Cash in Person (₹${amount}).`
+          : `Payment Update: Task owner changed settlement method to UPI Transfer (₹${amount}).`;
       onNotifyChat(msg);
     }
   };
@@ -254,7 +257,7 @@ export default function CampusSettlementCard({
     api.listings.updateSettlement(listing.id, { status: 'pending' }).catch(() => {});
     triggerAppRefresh();
     if (onNotifyChat) {
-      onNotifyChat(`ℹ️ Payment status was reset to Pending by the task owner.`);
+      onNotifyChat(`Payment status was reset to Pending by the task owner.`);
     }
   };
 
@@ -288,10 +291,10 @@ export default function CampusSettlementCard({
       api.listings.updateSettlement(listing.id, { status: 'confirmed' }).catch(() => {});
       triggerAppRefresh();
       if (onNotifyChat) {
-        onNotifyChat(`🎉 Task Completed: Task has been marked as completed and closed by the owner.`);
+        onNotifyChat(`Task Completed: Task has been marked as completed and closed by the owner.`);
       }
     } catch (err) {
-      alert(err.message || 'Failed to complete task.');
+      toast(err.message || 'Could not complete the task', 'error');
     } finally {
       setCompletingTask(false);
     }
@@ -356,16 +359,15 @@ export default function CampusSettlementCard({
       <div className="flex items-center justify-between gap-2 border-b border-cw-border/60 pb-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="text-base">🤝</span>
             <h4 className="font-bold text-cw-text-1 text-sm">Direct Campus Settlement</h4>
           </div>
-          <p className="text-[11px] text-cw-text-3 mt-0.5">
+          <p className="text-xs text-cw-text-3 mt-0.5">
             Peer-to-peer settlement &bull; 0% platform fee
           </p>
         </div>
 
         <span
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+          className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             isSettled
               ? 'bg-emerald-500/15 text-emerald-600 border border-emerald-500/30'
               : settlement.status === 'sent'
@@ -384,13 +386,13 @@ export default function CampusSettlementCard({
       {/* Agreed Settlement Amount */}
       <div className="rounded-xl bg-cw-surface p-3 border border-cw-border flex items-center justify-between">
         <div>
-          <span className="text-[11px] font-medium text-cw-text-3 uppercase tracking-wider">
+          <span className="text-xs font-medium text-cw-text-3 uppercase tracking-wider">
             Agreed Bid Amount
           </span>
-          <div className="text-2xl font-extrabold text-cw-text-1">₹{amount}</div>
+          <div className="text-2xl font-extrabold text-cw-text-1">{formatINR(amount)}</div>
         </div>
         <div className="text-right">
-          <span className="text-[10px] text-cw-text-3 block">Task Recipient</span>
+          <span className="text-xs text-cw-text-3 block">Task Recipient</span>
           <span className="text-xs font-semibold text-cw-text-1 truncate max-w-[140px] block">
             {freelancer?.full_name || 'Freelancer'}
           </span>
@@ -409,8 +411,8 @@ export default function CampusSettlementCard({
                 {isTaskCompleted ? 'Task Closed & Completed' : 'Payment Verified & Settled'}
               </h4>
               <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                ₹{amount} settled via{' '}
-                {settlement.method === 'cash' ? '💵 Cash in Person' : '💳 UPI Transfer'}
+                {formatINR(amount)} settled via{' '}
+                {settlement.method === 'cash' ? 'Cash in Person' : 'UPI Transfer'}
               </p>
             </div>
           </div>
@@ -418,7 +420,7 @@ export default function CampusSettlementCard({
           <div className="rounded-lg bg-cw-surface p-3 border border-cw-border/60 text-xs text-cw-text-2 space-y-1.5">
             <div className="flex justify-between items-center">
               <span className="text-cw-text-3">Final Amount:</span>
-              <span className="font-extrabold text-cw-text-1">₹{amount}</span>
+              <span className="font-extrabold text-cw-text-1">{formatINR(amount)}</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-cw-text-3">Payment Method:</span>
@@ -440,15 +442,14 @@ export default function CampusSettlementCard({
               type="button"
               onClick={handleCompleteTask}
               disabled={completingTask}
-              className="btn-primary w-full py-2.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 shadow"
+              className="btn-primary w-full py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 shadow"
             >
-              <span>🎉</span>
               <span>{completingTask ? 'Closing Task…' : 'Close Task & Leave Review'}</span>
             </button>
           )}
 
           {isTaskCompleted && (
-            <p className="text-[11px] text-cw-text-3 text-center pt-1">
+            <p className="text-xs text-cw-text-3 text-center pt-1">
               This task is officially closed. Please check the review section below to view or submit feedback.
             </p>
           )}
@@ -465,7 +466,7 @@ export default function CampusSettlementCard({
                   <button
                     type="button"
                     onClick={() => setEditingUpi(!editingUpi)}
-                    className="text-[11px] text-cw-accent font-medium hover:underline"
+                    className="text-xs text-cw-accent font-medium hover:underline"
                   >
                     {editingUpi ? 'Cancel' : effectiveUpi ? 'Edit UPI' : '+ Add UPI ID'}
                   </button>
@@ -493,13 +494,13 @@ export default function CampusSettlementCard({
                     <button
                       type="button"
                       onClick={handleCopyUpi}
-                      className="text-[11px] text-cw-text-3 hover:text-cw-accent"
+                      className="text-xs text-cw-text-3 hover:text-cw-accent"
                     >
                       {copied ? '✓ Copied' : 'Copy'}
                     </button>
                   </div>
                 ) : (
-                  <p className="text-[11px] text-cw-text-3">
+                  <p className="text-xs text-cw-text-3">
                     No UPI ID added yet. Add it so the task poster can pay you via GPay/PhonePe!
                   </p>
                 )}
@@ -534,10 +535,9 @@ export default function CampusSettlementCard({
               <button
                 type="button"
                 onClick={handleConfirmReceived}
-                className="btn-primary w-full py-2.5 text-xs flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow"
+                className="btn-primary w-full py-2.5 text-xs flex items-center justify-center gap-1.5 font-bold shadow"
               >
-                <span>✓</span>
-                <span>Confirm Payment Received (₹{amount})</span>
+                <span>Confirm Payment Received ({formatINR(amount)})</span>
               </button>
             </div>
           )}
@@ -567,16 +567,15 @@ export default function CampusSettlementCard({
                     }`}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <span className="text-base">💳</span>
                       {selectedMethod === 'upi' && (
-                        <span className="text-[10px] font-bold text-cw-accent bg-cw-surface px-1.5 py-0.5 rounded-full border border-cw-accent/30">
+                        <span className="text-xs font-bold text-cw-accent bg-cw-surface px-1.5 py-0.5 rounded-full border border-cw-accent/30">
                           Selected
                         </span>
                       )}
                     </div>
                     <div className="mt-1">
                       <div className="text-xs font-bold text-cw-text-1">Pay via UPI</div>
-                      <div className="text-[10px] text-cw-text-3">PhonePe / GPay / Paytm</div>
+                      <div className="text-xs text-cw-text-3">PhonePe / GPay / Paytm</div>
                     </div>
                   </button>
 
@@ -596,16 +595,15 @@ export default function CampusSettlementCard({
                     }`}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <span className="text-base">💵</span>
                       {selectedMethod === 'cash' && (
-                        <span className="text-[10px] font-bold text-emerald-600 bg-cw-surface px-1.5 py-0.5 rounded-full border border-emerald-500/30">
+                        <span className="text-xs font-bold text-emerald-600 bg-cw-surface px-1.5 py-0.5 rounded-full border border-emerald-500/30">
                           Selected
                         </span>
                       )}
                     </div>
                     <div className="mt-1">
                       <div className="text-xs font-bold text-cw-text-1">Cash in Person</div>
-                      <div className="text-[10px] text-cw-text-3">Handover on Campus</div>
+                      <div className="text-xs text-cw-text-3">Handover on Campus</div>
                     </div>
                   </button>
                 </div>
@@ -616,7 +614,6 @@ export default function CampusSettlementCard({
                 <div className="rounded-xl bg-cw-bg-alt/90 p-3 border border-cw-border space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-cw-text-1 flex items-center gap-1.5">
-                      <span>💳</span>
                       <span>UPI Payment Options</span>
                     </span>
                     {effectiveUpi && (
@@ -625,7 +622,6 @@ export default function CampusSettlementCard({
                         onClick={() => setShowQrModal(true)}
                         className="text-xs text-cw-accent font-semibold hover:underline flex items-center gap-1"
                       >
-                        <span>📷</span>
                         <span>Show QR Code</span>
                       </button>
                     )}
@@ -636,7 +632,7 @@ export default function CampusSettlementCard({
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between bg-cw-surface px-3 py-2 rounded-lg border border-cw-border">
                         <div>
-                          <span className="text-[10px] text-cw-text-3 uppercase font-medium block">
+                          <span className="text-xs text-cw-text-3 uppercase font-medium block">
                             Freelancer UPI ID
                           </span>
                           <code className="text-xs font-mono font-bold text-cw-text-1 select-all">
@@ -648,25 +644,24 @@ export default function CampusSettlementCard({
                           onClick={handleCopyUpi}
                           className="btn-ghost py-1 px-2.5 text-xs font-bold text-cw-accent hover:bg-cw-bg-alt border border-cw-accent/30"
                         >
-                          {copied ? '✓ Copied!' : '📋 Copy UPI ID'}
+                          {copied ? '✓ Copied!' : 'Copy UPI ID'}
                         </button>
                       </div>
 
                       {/* PhonePe Security Bypass Tips */}
-                      <div className="rounded-lg bg-indigo-500/10 border border-indigo-500/20 p-2 text-[11px] text-indigo-700 dark:text-indigo-300 space-y-1">
+                      <div className="rounded-lg bg-team/10 border border-indigo-500/20 p-2 text-xs text-indigo-700 dark:text-indigo-300 space-y-1">
                         <div className="font-semibold flex items-center gap-1">
-                          <span>🛡️</span>
                           <span>PhonePe Security Notice:</span>
                         </div>
                         <p>
                           If PhonePe blocks direct browser links for security reasons:
                         </p>
-                        <ol className="list-decimal pl-4 space-y-0.5 text-[10.5px]">
+                        <ol className="list-decimal pl-4 space-y-0.5 text-xs">
                           <li>
                             Tap <strong>Copy UPI ID</strong> above
                           </li>
                           <li>
-                            Open PhonePe ➔ tap <strong>To UPI ID</strong> ➔ paste &amp; enter <strong>₹{amount}</strong>
+                            Open PhonePe ➔ tap <strong>To UPI ID</strong> ➔ paste &amp; enter <strong>{formatINR(amount)}</strong>
                           </li>
                           <li>
                             Or tap <strong>Scan QR</strong> below (PhonePe scanner always accepts QR codes)
@@ -709,7 +704,6 @@ export default function CampusSettlementCard({
                         className="btn-primary py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
                         title="Opens PhonePe / Default UPI App"
                       >
-                        <span>⚡</span>
                         <span>Pay with UPI App</span>
                       </button>
 
@@ -719,7 +713,6 @@ export default function CampusSettlementCard({
                         className="btn-ghost py-2.5 text-xs font-bold border-cw-border flex items-center justify-center gap-1.5 hover:bg-cw-surface"
                         title="Opens Google Pay"
                       >
-                        <span>🟢</span>
                         <span>Google Pay</span>
                       </button>
                     </div>
@@ -730,7 +723,6 @@ export default function CampusSettlementCard({
                         onClick={() => setShowQrModal(true)}
                         className="btn-ghost py-2 text-xs text-center border-cw-border flex items-center justify-center gap-1.5"
                       >
-                        <span>📷</span>
                         <span>Scan Dynamic QR</span>
                       </button>
 
@@ -739,7 +731,6 @@ export default function CampusSettlementCard({
                         onClick={() => handleMarkAsSent('upi')}
                         className="btn-ghost py-2 text-xs text-center border-cw-border text-emerald-600 hover:text-emerald-700 font-semibold flex items-center justify-center gap-1"
                       >
-                        <span>✓</span>
                         <span>Mark as Paid (UPI)</span>
                       </button>
                     </div>
@@ -749,19 +740,18 @@ export default function CampusSettlementCard({
                 /* CASH IN PERSON DETAILS & ACTIONS */
                 <div className="rounded-xl bg-cw-bg-alt/90 p-3 border border-cw-border space-y-3">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-base">💵</span>
                     <span className="text-xs font-bold text-cw-text-1">Cash in Person Handover</span>
                   </div>
 
                   <div className="rounded-lg bg-cw-surface p-2.5 border border-cw-border text-xs text-cw-text-2 space-y-1">
                     <p>
-                      Hand over <strong>₹{amount}</strong> directly to{' '}
+                      Hand over <strong>{formatINR(amount)}</strong> directly to{' '}
                       <strong className="text-cw-text-1">
                         {freelancer?.full_name || 'the freelancer'}
                       </strong>{' '}
                       on campus during work delivery.
                     </p>
-                    <p className="text-[11px] text-cw-text-3">
+                    <p className="text-xs text-cw-text-3">
                       Campus-isolated settlement &bull; Zero online transactions needed
                     </p>
                   </div>
@@ -770,10 +760,9 @@ export default function CampusSettlementCard({
                   <button
                     type="button"
                     onClick={() => handleMarkAsSent('cash')}
-                    className="btn-primary w-full py-2.5 text-xs font-bold flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                    className="btn-primary w-full py-2.5 text-xs font-bold flex items-center justify-center gap-2 shadow-sm"
                   >
-                    <span>✓</span>
-                    <span>Mark as Paid in Cash (₹{amount})</span>
+                    <span>Mark as Paid in Cash ({formatINR(amount)})</span>
                   </button>
                 </div>
               )}
@@ -784,23 +773,23 @@ export default function CampusSettlementCard({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-blue-700 dark:text-blue-300">
                       {settlement.method === 'cash'
-                        ? '💵 Marked as Paid via Cash'
-                        : '💳 Marked as Paid via UPI'}
+                        ? 'Marked as Paid via Cash'
+                        : 'Marked as Paid via UPI'}
                     </span>
-                    <span className="text-[10px] bg-blue-500/20 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-medium">
+                    <span className="text-xs bg-blue-500/20 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-medium">
                       Awaiting Confirmation
                     </span>
                   </div>
 
                   <p className="text-xs text-blue-800 dark:text-blue-200">
-                    You marked ₹{amount} as paid via{' '}
+                    You marked {formatINR(amount)} as paid via{' '}
                     <strong className="uppercase">{settlement.method}</strong>. Waiting for the
                     freelancer to confirm receipt in their dashboard.
                   </p>
 
                   {/* SWITCH METHOD CONTROLS: Switchable at any time */}
                   <div className="pt-1.5 border-t border-blue-500/20 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] text-cw-text-3">Need to switch method?</span>
+                    <span className="text-xs text-cw-text-3">Need to switch method?</span>
                     <div className="flex items-center gap-2">
                       {settlement.method === 'cash' ? (
                         <button
@@ -808,7 +797,6 @@ export default function CampusSettlementCard({
                           onClick={() => handleSwitchMethod('upi')}
                           className="text-xs font-bold text-cw-accent hover:underline flex items-center gap-1 bg-cw-surface px-2.5 py-1 rounded border border-cw-accent/40 shadow-xs"
                         >
-                          <span>🔄</span>
                           <span>Switch to Paid via UPI</span>
                         </button>
                       ) : (
@@ -817,7 +805,6 @@ export default function CampusSettlementCard({
                           onClick={() => handleSwitchMethod('cash')}
                           className="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1 bg-cw-surface px-2.5 py-1 rounded border border-emerald-500/40 shadow-xs"
                         >
-                          <span>🔄</span>
                           <span>Switch to Paid via Cash</span>
                         </button>
                       )}
@@ -825,7 +812,7 @@ export default function CampusSettlementCard({
                       <button
                         type="button"
                         onClick={handleResetToPending}
-                        className="text-[11px] text-cw-text-3 hover:text-cw-text-1 hover:underline"
+                        className="text-xs text-cw-text-3 hover:text-cw-text-1 hover:underline"
                         title="Reset back to pending"
                       >
                         Reset
@@ -840,7 +827,7 @@ export default function CampusSettlementCard({
       )}
 
       {/* Helpful Tip */}
-      <p className="text-[10px] text-cw-text-3 text-center border-t border-cw-border/40 pt-2">
+      <p className="text-xs text-cw-text-3 text-center border-t border-cw-border/40 pt-2">
         Tip: You can also attach payment screenshots or QR images directly in the Workspace Chat below.
       </p>
 
@@ -871,10 +858,10 @@ export default function CampusSettlementCard({
             </button>
 
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-cw-text-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-cw-text-3">
                 Scan &amp; Pay with PhonePe / GPay / Paytm
               </span>
-              <h3 className="text-2xl font-black text-cw-text-1 mt-0.5">₹{amount}</h3>
+              <h3 className="text-2xl font-black text-cw-text-1 mt-0.5">{formatINR(amount)}</h3>
               <p className="text-xs text-cw-text-2 mt-0.5">
                 Payee: <strong className="text-cw-text-1">{freelancer?.full_name || 'Freelancer'}</strong>
               </p>
@@ -892,12 +879,12 @@ export default function CampusSettlementCard({
             {/* UPI ID with copy */}
             {effectiveUpi && (
               <div className="flex items-center justify-between bg-cw-bg-alt px-3 py-2 rounded-lg border border-cw-border text-xs">
-                <span className="text-cw-text-3 text-[11px]">UPI ID:</span>
+                <span className="text-cw-text-3 text-xs">UPI ID:</span>
                 <code className="font-mono font-bold text-cw-text-1 select-all">{effectiveUpi}</code>
                 <button
                   type="button"
                   onClick={handleCopyUpi}
-                  className="text-cw-accent font-semibold text-[11px] hover:underline"
+                  className="text-cw-accent font-semibold text-xs hover:underline"
                 >
                   {copied ? '✓ Copied' : 'Copy'}
                 </button>
@@ -905,8 +892,8 @@ export default function CampusSettlementCard({
             )}
 
             {/* PhonePe scanner reminder */}
-            <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-              💡 PhonePe in-app camera scanner accepts this QR code without any security restrictions.
+            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+              PhonePe in-app camera scanner accepts this QR code without any security restrictions.
             </p>
 
             {/* Direct Pay button & Mark Paid */}
@@ -916,7 +903,7 @@ export default function CampusSettlementCard({
                 onClick={handleOpenPhonePeOrUpi}
                 className="btn-primary w-full py-2.5 text-xs text-center block font-bold"
               >
-                ⚡ Open in UPI App
+                Open in UPI App
               </button>
 
               {isOwner && !isSettled && (

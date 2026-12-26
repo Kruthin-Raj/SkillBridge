@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 
 /**
@@ -62,11 +63,7 @@ export default function ForgotPassword() {
 
   if (step === 'reset') {
     return (
-      <div className="mx-auto max-w-md animate-fade-in">
-        <h1 className="text-2xl font-bold">Reset your password</h1>
-        <p className="mt-2 text-sm text-cw-text-2">
-          Enter the code sent to <strong>{email}</strong> and choose a new password.
-        </p>
+      <AuthLayout title="Choose a new password" text={<>Enter the code sent to <strong>{email}</strong>.</>}>
 
         {deliveredByEmail === false && (
           <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -74,7 +71,7 @@ export default function ForgotPassword() {
           </p>
         )}
 
-        <form onSubmit={handleReset} className="card mt-6 space-y-4">
+        <form onSubmit={handleReset} className="mt-6 space-y-4">
           <div>
             <label htmlFor="reset-code" className="label">6-digit code</label>
             <input
@@ -134,18 +131,14 @@ export default function ForgotPassword() {
             ← Go back
           </button>
         </form>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="mx-auto max-w-md animate-fade-in">
-      <h1 className="text-2xl font-bold">Forgot your password?</h1>
-      <p className="mt-2 text-sm text-cw-text-2">
-        Enter your college email and we'll send a verification code to reset it.
-      </p>
+    <AuthLayout title="Forgot your password?" text="Enter your college email and we will send you a code.">
 
-      <form onSubmit={handleSendOtp} className="card mt-6 space-y-4">
+      <form onSubmit={handleSendOtp} className="mt-6 space-y-4">
         <div>
           <label htmlFor="forgot-email" className="label">College email</label>
           <input
@@ -176,6 +169,6 @@ export default function ForgotPassword() {
           </Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

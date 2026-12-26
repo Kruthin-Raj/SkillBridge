@@ -27,7 +27,7 @@ export const cleanErrorMessage = (msg) => {
     /521|502|503|504|cloudflare|web server is down/i.test(msg) ||
     /database service is temporarily unavailable/i.test(msg)
   ) {
-    return "Shhh... it's bedtime right now! 😴 I'm busy taking a quick nap, try again later.";
+    return "SkillBridge is not reachable right now. Please try again in a moment.";
   }
   return msg;
 };
@@ -66,7 +66,7 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
   } catch (err) {
     throw new ApiError(
       0,
-      "Shhh... it's bedtime right now! 😴 I'm busy taking a quick nap, try again later."
+      "SkillBridge is not reachable right now. Please try again in a moment."
     );
   }
 
@@ -109,8 +109,11 @@ export const api = {
   },
 
   users: {
-    search: (q) => request(`/api/users/search?q=${encodeURIComponent(q)}`, { auth: false }),
-    get: (id) => request(`/api/users/${id}`, { auth: false }),
+    search: (q) => request(`/api/users/search?q=${encodeURIComponent(q)}`),
+    get: (id) => request(`/api/users/${id}`),
+    chooseCampus: (campus_id) => request('/api/users/me/campus', { method: 'PUT', body: { campus_id } }),
+    details: () => request('/api/users/me/details'),
+    saveDetails: (patch) => request('/api/users/me/details', { method: 'PATCH', body: patch }),
     updateMe: (patch) => request('/api/users/me', { method: 'PATCH', body: patch }),
     updateAvatar: (avatar_url) =>
       request('/api/users/me/avatar', { method: 'PATCH', body: { avatar_url } }),
@@ -122,8 +125,8 @@ export const api = {
   },
 
   listings: {
-    list: (mode) => request(`/api/listings${mode ? `?mode=${mode}` : ''}`, { auth: false }),
-    forOwner: (ownerId) => request(`/api/listings?owner_id=${ownerId}`, { auth: false }),
+    list: (mode) => request(`/api/listings${mode ? `?mode=${mode}` : ''}`),
+    forOwner: (ownerId) => request(`/api/listings?owner_id=${ownerId}`),
     get: (id) => request(`/api/listings/${id}`),
     create: (listing) => request('/api/listings', { method: 'POST', body: listing }),
     update: (id, listing) => request(`/api/listings/${id}`, { method: 'PATCH', body: listing }),
@@ -168,10 +171,24 @@ export const api = {
   },
 
   reviews: {
-    forUser: (userId) => request(`/api/reviews?user_id=${userId}`, { auth: false }),
-    byReviewer: (userId) => request(`/api/reviews?reviewer_id=${userId}`, { auth: false }),
-    forListing: (listingId) => request(`/api/reviews?listing_id=${listingId}`, { auth: false }),
+    forUser: (userId) => request(`/api/reviews?user_id=${userId}`),
+    byReviewer: (userId) => request(`/api/reviews?reviewer_id=${userId}`),
+    forListing: (listingId) => request(`/api/reviews?listing_id=${listingId}`),
     create: (review) => request('/api/reviews', { method: 'POST', body: review }),
+  },
+
+  saved: {
+    list: () => request('/api/saved'),
+    add: (listing_id) => request('/api/saved', { method: 'POST', body: { listing_id } }),
+    remove: (id) => request(`/api/saved/${id}`, { method: 'DELETE' }),
+  },
+
+  announcements: {
+    live: () => request('/api/announcements', { auth: false }),
+    all: () => request('/api/announcements/all'),
+    create: (body) => request('/api/announcements', { method: 'POST', body }),
+    update: (id, body) => request(`/api/announcements/${id}`, { method: 'PUT', body }),
+    remove: (id) => request(`/api/announcements/${id}`, { method: 'DELETE' }),
   },
 
   dashboard: {
@@ -188,6 +205,12 @@ export const api = {
   },
 
   admin: {
+    overview: () => request('/api/admin/overview'),
+    getListings: () => request('/api/admin/listings'),
+    getActivity: () => request('/api/admin/activity'),
+    getStaff: () => request('/api/admin/staff'),
+    setStaff: (email, role) => request('/api/admin/staff', { method: 'PUT', body: { email, role } }),
+    removeStaff: (userId) => request(`/api/admin/staff/${userId}`, { method: 'DELETE' }),
     getUsers: () => request('/api/admin/users'),
     getReports: () => request('/api/admin/reports'),
     warnUser: (id, payload) => request(`/api/admin/users/${id}/warn`, { method: 'POST', body: payload }),
@@ -198,6 +221,9 @@ export const api = {
     getColleges: () => request('/api/admin/colleges'),
     createCollege: (college) => request('/api/admin/colleges', { method: 'POST', body: college }),
     deleteCollege: (domain) => request(`/api/admin/colleges/${encodeURIComponent(domain)}`, { method: 'DELETE' }),
+    addCampuses: (collegeId, names) => request(`/api/admin/colleges/${collegeId}/campuses`, { method: 'POST', body: { names } }),
+    removeCampus: (id) => request(`/api/admin/campuses/${id}`, { method: 'DELETE' }),
+    setCampus: (userId, campus_id) => request(`/api/admin/users/${userId}/campus`, { method: 'PUT', body: { campus_id } }),
     getCollegeRequests: () => request('/api/admin/college-requests'),
     approveCollegeRequest: (id) => request(`/api/admin/college-requests/${id}/approve`, { method: 'POST' }),
     rejectCollegeRequest: (id, reason) => request(`/api/admin/college-requests/${id}/reject`, { method: 'POST', body: { reason } }),

@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { api } from '../lib/api';
 import { compressImage } from '../utils/imageCompressor';
+import { Modal } from './ui';
 
 /**
  * React component for ReportModal.
@@ -66,15 +67,7 @@ export default function ReportModal({ reportedUser, listingId, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-cw-bg/80 p-4 animate-fade-in">
-      <div className="bg-cw-surface border border-cw-border rounded-xl shadow-xl w-full max-w-md overflow-hidden">
-        <div className="px-6 py-4 border-b border-cw-border flex justify-between items-center bg-cw-bg-alt">
-          <h3 className="font-bold text-cw-text-1 text-lg">Report Issue</h3>
-          <button onClick={onClose} className="text-cw-text-3 hover:text-cw-text-1">
-            &times;
-          </button>
-        </div>
-
+    <Modal title="Report a problem" onClose={onClose}>
         {success ? (
           <div className="p-8 text-center">
             <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -86,7 +79,7 @@ export default function ReportModal({ reportedUser, listingId, onClose }) {
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {error && <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">{error}</p>}
             
             <p className="text-sm text-cw-text-2">
@@ -153,7 +146,7 @@ export default function ReportModal({ reportedUser, listingId, onClose }) {
               </button>
               <button
                 type="submit"
-                className="btn-primary flex-1 bg-red-600 hover:bg-red-700 focus:ring-red-500"
+                className="btn-danger flex-1"
                 disabled={loading}
               >
                 {loading ? 'Submitting...' : 'Submit Report'}
@@ -161,7 +154,6 @@ export default function ReportModal({ reportedUser, listingId, onClose }) {
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

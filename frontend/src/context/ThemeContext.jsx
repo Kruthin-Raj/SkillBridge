@@ -1,39 +1,37 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
-/**
- * React context provider for ThemeContext.
- * @author = kruthinraj
- * @date = 2026-08-29
- */
+/** Light, dark, or whatever the device uses. Remembered on this device. */
+const ThemeContext = createContext(null);
+const KEY = 'skillbridge.look';
+export const THEMES = ['light', 'dark', 'system'];
 
-const ThemeContext = createContext();
+const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('skillbridge.theme') || 'dark';
+    const saved = localStorage.getItem(KEY);
+    return THEMES.includes(saved) ? saved : 'light';
   });
+  const [deviceDark, setDeviceDark] = useState(() => systemDark().matches);
+  const isDark = theme === 'dark' || (theme === 'system' && deviceDark);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('skillbridge.theme', theme);
-  }, [theme]);
+    const query = systemDark();
+    const onChange = (e) => setDeviceDark(e.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    localStorage.setItem(KEY, theme);
+  }, [theme, isDark]);
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({ theme, isDark, setTheme, toggleTheme: () => setTheme(isDark ? 'light' : 'dark') }),
+    [theme, isDark]
   );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
-export function useTheme() {
-  return useContext(ThemeContext);
-}
+export const useTheme = () => useContext(ThemeContext);

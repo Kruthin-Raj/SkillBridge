@@ -4,6 +4,7 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { assertCanJoin, assertCanSeeListing } from '../../utils/campus.js';
 
 /**
  * Express API routes for bids module.
@@ -54,7 +55,9 @@ router.get(
     if (!listingId) throw ApiError.badRequest('listing_id query parameter is required');
 
     const listing = await db.findOne(TABLES.listings, { id: listingId });
-    const isOwner = listing && listing.owner_id === req.user.id;
+    if (!listing) throw ApiError.notFound('Listing not found');
+    await assertCanSeeListing(req.user, listing);
+    const isOwner = listing.owner_id === req.user.id;
 
     const bids = await db.findMany(TABLES.bids, { listing_id: listingId }, { limit: 100 });
     
@@ -115,6 +118,7 @@ router.post(
     if (listing.mode !== 'freelance') throw ApiError.badRequest('Only freelance listings take bids');
     if (listing.status !== 'open') throw ApiError.conflict('This listing is no longer open');
     if (listing.owner_id === req.user.id) throw ApiError.forbidden('You cannot bid on your own listing');
+    await assertCanJoin(req.user, listing);
     
     if (listing.deadline && new Date(listing.deadline) < new Date()) {
       throw ApiError.conflict('The deadline for this listing has passed');
