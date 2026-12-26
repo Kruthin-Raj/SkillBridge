@@ -44,7 +44,7 @@ function Strength({ user, details, open }) {
             {ok ? (
               <span className="flex items-center gap-2 py-0.5 text-cw-text-3"><CircleCheck className="h-4 w-4 text-cw-accent" aria-label="Done" /> {label}</span>
             ) : (
-              <button type="button" onClick={() => open(tab)} className="flex items-center gap-2 py-0.5 font-semibold hover:underline"><Circle className="h-4 w-4 text-cw-text-3" aria-hidden="true" /> {label}</button>
+              <button type="button" onClick={() => open(tab)} className="flex min-h-[2.25rem] items-center gap-2 font-semibold hover:underline lg:min-h-0 lg:py-0.5"><Circle className="h-4 w-4 text-cw-text-3" aria-hidden="true" /> {label}</button>
             )}
           </li>
         ))}

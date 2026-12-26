@@ -466,7 +466,7 @@ export default function CampusSettlementCard({
                   <button
                     type="button"
                     onClick={() => setEditingUpi(!editingUpi)}
-                    className="text-xs text-cw-accent font-medium hover:underline"
+                    className="-my-2 px-1 py-2.5 text-xs text-cw-accent font-medium hover:underline"
                   >
                     {editingUpi ? 'Cancel' : effectiveUpi ? 'Edit UPI' : '+ Add UPI ID'}
                   </button>
