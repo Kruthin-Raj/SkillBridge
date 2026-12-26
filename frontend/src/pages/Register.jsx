@@ -41,6 +41,12 @@ export default function Register() {
     return <Navigate to={isProfileIncomplete(user) ? '/profile/setup' : '/'} replace />;
   }
 
+  /** Somebody who already has an account belongs on the sign-in page. */
+  const showError = (err) => {
+    if (err.details?.account_exists) navigate('/login', { state: { email: email.trim(), hasAccount: true } });
+    else setError(err.message);
+  };
+
   const handleSendOtp = async (event) => {
     event.preventDefault();
     setError('');
@@ -57,12 +63,12 @@ export default function Register() {
 
     setBusy(true);
     try {
-      const result = await requestOtp(email);
+      const result = await requestOtp(email, 'register');
       setDeliveredByEmail(result.deliveredByEmail);
       setCooldown(60);
       setStep('otp');
     } catch (err) {
-      setError(err.message);
+      showError(err);
     } finally {
       setBusy(false);
     }
@@ -77,7 +83,7 @@ export default function Register() {
       await register(email, password, code.trim(), rollNumber.trim());
       navigate('/profile/setup', { replace: true });
     } catch (err) {
-      setError(err.message);
+      showError(err);
     } finally {
       setBusy(false);
     }

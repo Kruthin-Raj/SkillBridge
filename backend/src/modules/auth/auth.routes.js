@@ -33,6 +33,8 @@ const emailSchema = z.object({
   email: z.string().email('Enter a valid email address'),
 });
 
+const otpRequestSchema = emailSchema.extend({ purpose: z.enum(['register', 'reset']).optional() });
+
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
@@ -61,8 +63,8 @@ router.post(
   authIpFloodLimiter,
   otpLimiter,
   asyncHandler(async (req, res) => {
-    const { email } = emailSchema.parse(req.body);
-    const result = await requestOtp(email);
+    const { email, purpose } = otpRequestSchema.parse(req.body);
+    const result = await requestOtp(email, purpose);
 
     res.json({
       message: `A verification code was sent to ${email}.`,

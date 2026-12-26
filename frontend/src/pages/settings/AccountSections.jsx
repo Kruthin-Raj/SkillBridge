@@ -124,7 +124,7 @@ function ChangePassword() {
   }, [wait]);
 
   const send = async () => {
-    if (await save(() => api.auth.requestOtp(user.email), `Code sent to ${user.email}`)) {
+    if (await save(() => api.auth.requestOtp(user.email, 'reset'), `Code sent to ${user.email}`)) {
       setSent(true);
       setWait(60);
     }

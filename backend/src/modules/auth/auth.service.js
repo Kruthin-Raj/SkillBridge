@@ -39,10 +39,22 @@ const getCollegeForEmail = async (email) => {
   return college;
 };
 
-/** Send an OTP code (used by both registration and forgot-password). */
-export async function requestOtp(rawEmail) {
+/** The sign-up page looks for `account_exists` and moves the student to the sign-in page. */
+const accountExists = () =>
+  new ApiError(409, 'An account with this email already exists. Please sign in.', { account_exists: true });
+
+/**
+ * Send an OTP code. `purpose` is 'register' or 'reset', and the code is only sent when it can be used:
+ * new accounts need an email without one, and a password reset needs an account.
+ */
+export async function requestOtp(rawEmail, purpose) {
   const email = normaliseEmail(rawEmail);
   await getCollegeForEmail(email);
+  if (purpose) {
+    const existing = await db.findOne(TABLES.users, { email });
+    if (purpose === 'register' && existing) throw accountExists();
+    if (purpose === 'reset' && !existing) throw ApiError.notFound('No account found with this email. Please register first.');
+  }
   return issueOtp(email);
 }
 
@@ -92,7 +104,7 @@ export async function registerWithOtp(rawEmail, password, code, rollNumber) {
 
   const existing = await db.findOne(TABLES.users, { email });
   if (existing) {
-    throw ApiError.conflict('An account with this email already exists. Please sign in.');
+    throw accountExists();
   }
 
   const hash = await bcrypt.hash(password, 12);

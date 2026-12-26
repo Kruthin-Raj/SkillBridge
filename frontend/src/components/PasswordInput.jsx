@@ -6,7 +6,7 @@ import { useState } from 'react';
  * @date = 2026-08-31
  */
 
-export default function PasswordInput({ id, value, onChange, placeholder, required, minLength, autoComplete }) {
+export default function PasswordInput({ id, value, onChange, placeholder, required, minLength, autoComplete, autoFocus }) {
   const [show, setShow] = useState(false);
   
   return (
@@ -17,6 +17,7 @@ export default function PasswordInput({ id, value, onChange, placeholder, requir
         required={required}
         minLength={minLength}
         autoComplete={autoComplete}
+        autoFocus={autoFocus}
         value={value}
         onChange={onChange}
         placeholder={placeholder}

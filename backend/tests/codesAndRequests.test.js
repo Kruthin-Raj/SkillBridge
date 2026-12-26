@@ -82,3 +82,19 @@ test('college requests are kept in the database', async () => {
   await assert.rejects(requests.approveCollegeRequest(second.id), /not found/);
   assert.equal((await requests.getAllCollegeRequests()).length, 1);
 });
+
+test('a code is only sent when it can be used', async () => {
+  const { requestOtp } = await import('../src/modules/auth/auth.service.js');
+  await db.insert('colleges', { domain: 'purpose.edu', name: 'Purpose College' });
+  await db.insert('users', { email: 'here@purpose.edu', full_name: 'Here' });
+
+  await assert.rejects(requestOtp(' Here@Purpose.edu ', 'register'), (err) => err.status === 409 && err.details.account_exists);
+  await assert.rejects(requestOtp('new@purpose.edu', 'reset'), (err) => err.status === 404);
+  assert.equal(await db.findOne('otp_codes', { email: 'here@purpose.edu' }), null);
+  assert.equal(await db.findOne('otp_codes', { email: 'new@purpose.edu' }), null);
+
+  await requestOtp('here@purpose.edu', 'reset');
+  await requestOtp('new@purpose.edu', 'register');
+  assert.ok(await db.findOne('otp_codes', { email: 'here@purpose.edu' }));
+  assert.ok(await db.findOne('otp_codes', { email: 'new@purpose.edu' }));
+});

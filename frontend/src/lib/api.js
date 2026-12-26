@@ -95,8 +95,8 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 
 export const api = {
   auth: {
-    requestOtp: (email) =>
-      request('/api/auth/request-otp', { method: 'POST', body: { email }, auth: false }),
+    requestOtp: (email, purpose) =>
+      request('/api/auth/request-otp', { method: 'POST', body: { email, purpose }, auth: false }),
     login: (email, password) =>
       request('/api/auth/login', { method: 'POST', body: { email, password }, auth: false }),
     register: (email, password, code, roll_number) =>
