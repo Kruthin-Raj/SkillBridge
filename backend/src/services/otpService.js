@@ -1,5 +1,6 @@
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { env } from '../config/env.js';
+import { db } from '../db/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendMail } from './mailer.js';
 
@@ -10,15 +11,15 @@ import { sendMail } from './mailer.js';
  */
 
 /**
- * One-time passwords, kept in memory.
+ * One-time codes, one row per email address in `otp_codes`.
  *
- * Memory is fine here: an OTP lives for ten minutes and a restart simply means
- * the student asks for a new code. Move this to a Redis or a Supabase table
- * only if the API is ever run as more than one instance.
+ * They live in the database because the API can run as several short-lived copies:
+ * the copy that checks a code is often not the one that sent it. Only a keyed hash
+ * is stored, so the table alone does not reveal a code.
  */
-const pending = new Map(); // email -> { hash, expiresAt, attempts }
+const TABLE = 'otp_codes';
 
-const hash = (code) => createHash('sha256').update(code).digest();
+const hash = (email, code) => createHmac('sha256', env.jwtSecret).update(`${email}:${code}`).digest('hex');
 
 const generateCode = () => {
   const max = 10 ** env.otp.length;
@@ -41,11 +42,13 @@ const buildMessage = (code) => ({
 export async function issueOtp(email) {
   const code = generateCode();
 
-  pending.set(email, {
-    hash: hash(code),
-    expiresAt: Date.now() + env.otp.ttlMinutes * 60_000,
+  const row = {
+    code_hash: hash(email, code),
+    expires_at: new Date(Date.now() + env.otp.ttlMinutes * 60_000).toISOString(),
     attempts: 0,
-  });
+  };
+  // A new code replaces the previous one
+  if (!(await db.update(TABLE, { email }, row))) await db.insert(TABLE, { email, ...row });
 
   const { subject, text } = buildMessage(code);
   const result = await sendMail({ to: email, subject, text });
@@ -54,27 +57,34 @@ export async function issueOtp(email) {
 }
 
 /** Consumes a code. Throws if it is missing, expired, exhausted or wrong. */
-export function verifyOtp(email, code) {
-  const entry = pending.get(email);
+export async function verifyOtp(email, code) {
+  const entry = await db.findOne(TABLE, { email });
 
   if (!entry) {
     throw ApiError.badRequest('No code was requested for this email. Request a new one.');
   }
-  if (Date.now() > entry.expiresAt) {
-    pending.delete(email);
+  if (Date.now() > new Date(entry.expires_at).getTime()) {
+    await db.remove(TABLE, { email });
     throw ApiError.badRequest('That code has expired. Request a new one.');
   }
   if (entry.attempts >= env.otp.maxAttempts) {
-    pending.delete(email);
+    // The row stays until a new code replaces it, so the limit cannot be reset by trying again
     throw ApiError.tooManyRequests('Too many wrong attempts. Request a new code.');
   }
 
-  const supplied = hash(String(code));
-  if (!timingSafeEqual(supplied, entry.hash)) {
-    entry.attempts += 1;
+  // Count the attempt before checking it, and only if nobody else has counted one meanwhile.
+  // Otherwise many guesses sent at the same moment could share a single attempt.
+  const counted = await db.update(
+    TABLE,
+    { email, code_hash: entry.code_hash, attempts: entry.attempts },
+    { attempts: entry.attempts + 1 }
+  );
+  if (!counted) throw ApiError.conflict('That code is already being checked. Please try again.');
+
+  if (!timingSafeEqual(Buffer.from(hash(email, String(code))), Buffer.from(entry.code_hash))) {
     throw ApiError.badRequest('That code is not correct.');
   }
 
-  pending.delete(email);
+  await db.remove(TABLE, { email });
   return true;
 }

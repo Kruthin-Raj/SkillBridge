@@ -187,7 +187,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 The API runs at <http://localhost:4000>. Health check: <http://localhost:4000/health>.
 
-> **Updating an existing Supabase database:** run `backend/db/migrations/2026-12-26_ui_redesign.sql` once in the Supabase SQL editor. Until then, saved posts, profile details, announcements, staff roles and the activity log are kept in server memory and are lost on restart.
+> **Updating an existing Supabase database:** run `backend/db/migrations/2026-12-26_ui_redesign.sql` once in the Supabase SQL editor. Until then, saved posts, profile details, announcements, staff roles and the activity log are kept in server memory and are lost on restart. Also run `backend/db/migrations/2026-12-26_codes_and_requests.sql`, which stores sign-up codes and college requests in the database, so they work when the API runs as several copies (as on Vercel).
 
 ### 2. Frontend Setup
 

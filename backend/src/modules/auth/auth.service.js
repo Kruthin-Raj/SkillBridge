@@ -88,7 +88,7 @@ export async function loginWithPassword(rawEmail, password) {
 export async function registerWithOtp(rawEmail, password, code, rollNumber) {
   const email = normaliseEmail(rawEmail);
   const college = await getCollegeForEmail(email);
-  verifyOtp(email, code); // throws if invalid
+  await verifyOtp(email, code); // throws if invalid
 
   const existing = await db.findOne(TABLES.users, { email });
   if (existing) {
@@ -120,7 +120,7 @@ export async function registerWithOtp(rawEmail, password, code, rollNumber) {
 export async function resetPassword(rawEmail, code, password) {
   const email = normaliseEmail(rawEmail);
   await getCollegeForEmail(email);
-  verifyOtp(email, code);
+  await verifyOtp(email, code);
 
   const user = await db.findOne(TABLES.users, { email });
   if (!user) {
