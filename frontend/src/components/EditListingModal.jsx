@@ -1,6 +1,7 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { compressImage } from '../utils/imageCompressor';
+import { Modal } from './ui';
 
 /**
  * React component for EditListingModal.
@@ -26,15 +27,6 @@ export default function EditListingModal({ listing, onClose, onUpdated }) {
   const [imageBase64, setImageBase64] = useState(listing.image_url || '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-
-  // Close on Escape key
-  useEffect(() => {
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
 
   const update = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
 
@@ -113,21 +105,8 @@ export default function EditListingModal({ listing, onClose, onUpdated }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-cw-surface border border-cw-border rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col relative">
-        
-        {/* Sticky Header */}
-        <div className="sticky top-0 bg-cw-surface/90 backdrop-blur border-b border-cw-border p-4 flex justify-between items-center z-10">
-          <h2 className="text-xl font-bold">Edit Listing</h2>
-          <button type="button" onClick={onClose} className="p-2 text-cw-text-2 hover:text-cw-text-1 hover:bg-cw-bg-alt rounded-full transition-colors">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+    <Modal wide title="Edit post" onClose={onClose}>
+        <form onSubmit={handleSubmit} className="space-y-5">
           {error && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
@@ -324,7 +303,6 @@ export default function EditListingModal({ listing, onClose, onUpdated }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

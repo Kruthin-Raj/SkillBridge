@@ -4,6 +4,7 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { assertCanJoin } from '../../utils/campus.js';
 
 /**
  * Express API routes for teams module.
@@ -69,6 +70,7 @@ router.post(
     if (listing.mode !== 'team') throw ApiError.badRequest('Only team listings take team applications');
     if (listing.status !== 'open') throw ApiError.conflict('This listing is closed and not accepting new applicants');
     if (listing.owner_id === req.user.id) throw ApiError.forbidden('You cannot apply to your own team');
+    await assertCanJoin(req.user, listing);
 
     const existing = await db.findOne('team_applications', {
       listing_id: listing.id,

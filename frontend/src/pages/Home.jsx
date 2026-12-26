@@ -1,150 +1,156 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, BadgeCheck, Briefcase, HandCoins, MessageSquareText, Plus, Repeat2, Sparkles, Star, Users } from 'lucide-react';
+import ListingCard, { ListingGrid, ListingGridSkeleton } from '../components/ListingCard';
+import { EmptyState, ErrorState, ModeBadge } from '../components/ui';
+import ExampleNote from '../components/ExampleNote';
 import { useAuth } from '../context/AuthContext';
+import { usePosts } from '../hooks/usePosts';
+import { CATEGORIES, categoriesOf } from '../lib/categories';
+import { postPath } from '../lib/demoPosts';
+import { formatINR } from '../lib/format';
 
-/**
- * React page component for Home view.
- * @author = kruthinraj
- * @date = 2026-08-27
- */
-
-const FEATURES = [
-  {
-    icon: '💼',
-    title: 'Freelance Tasks',
-    desc: 'Post paid tasks with budgets and deadlines. Students bid, you pick the best fit.',
-    color: 'from-freelance/10 to-freelance/5 border-freelance/20',
-    accent: 'text-freelance',
-    link: '/browse?mode=freelance',
-  },
-  {
-    icon: '🔄',
-    title: 'Skill Exchange',
-    desc: 'Teach what you know, learn what you need. No money involved — just mutual growth.',
-    color: 'from-exchange/10 to-exchange/5 border-exchange/20',
-    accent: 'text-exchange',
-    link: '/browse?mode=exchange',
-  },
-  {
-    // Team finder feature card
-    icon: '👥',
-    title: 'Team Finder',
-    desc: 'Form teams for projects, hackathons, or startups. Find the right talent on campus.',
-    color: 'from-team/10 to-team/5 border-team/20',
-    accent: 'text-team',
-    link: '/browse?mode=team',
-  },
-  {
-    icon: '⭐',
-    title: 'Trust & Reviews',
-    desc: 'Every completed job builds your campus reputation. Ratings and reviews drive quality.',
-    color: 'from-amber-500/10 to-amber-500/5 border-amber-500/20',
-    accent: 'text-amber-500',
-    link: '/browse',
-  },
+const WAYS = [
+  { mode: 'freelance', icon: Briefcase, fill: 'bg-freelance', title: 'Earn from paid tasks', text: 'Post work with a budget, or bid on tasks other students need done.', action: 'See paid tasks' },
+  { mode: 'exchange', icon: Repeat2, fill: 'bg-exchange', title: 'Swap skills for free', text: 'Teach what you know and learn what you want. No money changes hands.', action: 'Find a swap' },
+  { mode: 'team', icon: Users, fill: 'bg-team', title: 'Build a team', text: 'Find people for hackathons, course projects and campus competitions.', action: 'Find a team' },
 ];
 
-const STEPS = [
-  { num: '01', title: 'Sign in with your college email', desc: 'Verified students only. Quick OTP-based login.' },
-  { num: '02', title: 'Browse or post', desc: 'Find tasks to work on or post your own. Toggle between freelance and skill exchange.' },
-  { num: '03', title: 'Bid or match', desc: 'Place bids on freelance tasks or get matched with skill swap partners.' },
-  { num: '04', title: 'Deliver & get reviewed', desc: 'Complete the work, earn ratings, and build your campus profile.' },
+const REASONS = [
+  { icon: BadgeCheck, title: 'Verified students', text: 'Everyone joins with a college email address.' },
+  { icon: HandCoins, title: 'No platform fee', text: 'You pay each other directly by UPI or cash.' },
+  { icon: MessageSquareText, title: 'A shared workspace', text: 'Chat, files and progress stay with each task.' },
+  { icon: Star, title: 'Reviews that count', text: 'Finished work builds a rating others can trust.' },
 ];
+
+function HeroPost({ listing }) {
+  return (
+    <Link to={postPath(listing)} className="block rounded-xl border-2 border-ink bg-white p-4 text-ink transition hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#0d1614]">
+      <div className="flex items-center justify-between gap-2">
+        <ModeBadge mode={listing.mode} />
+        {listing.budget && <span className="font-display text-lg font-extrabold">{formatINR(listing.budget)}</span>}
+      </div>
+      <p className="mt-2 truncate font-bold">{listing.title}</p>
+      <p className="truncate text-sm text-ink/70">{listing.demo ? 'Example' : listing.owner?.full_name || 'Student'}</p>
+    </Link>
+  );
+}
 
 export default function Home() {
-  const { user } = useAuth();
+  const { user, loading, college } = useAuth();
+  const { posts: listings, error, load } = usePosts();
+  const visitor = !user && !loading;
+
+  const counts = useMemo(() => {
+    const total = {};
+    (listings ?? []).forEach((l) => categoriesOf(l).forEach((key) => (total[key] = (total[key] ?? 0) + 1)));
+    return total;
+  }, [listings]);
+
+  const firstName = user?.full_name?.split(' ')[0];
 
   return (
-    <div className="-mt-8 -mx-4">
-      {/* Hero */}
-      <section className="hero-gradient px-4 py-20 text-center text-white relative z-10">
-        <div className="mx-auto max-w-3xl animate-slide-up">
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl font-serif">
-            Your Campus,{' '}
-            <span className="text-cw-bg font-serif">
-              Your Marketplace
-            </span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl text-lg text-white/80">
-            Freelance for pay or exchange skills for free — all within your verified student community.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link to="/browse" className="btn rounded-full bg-cw-text-1 px-8 py-3 text-sm font-semibold text-cw-bg hover:opacity-90 shadow-lg flex items-center gap-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-              Browse Listings
-            </Link>
-            {!user && (
-              <Link to="/login" className="btn rounded-full border-2 border-white/30 px-8 py-3 text-sm font-semibold text-white hover:bg-white/10 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" /></svg>
-                Sign In
-              </Link>
-            )}
-            {user && (
-              <Link to="/new" className="btn rounded-full border-2 border-white/30 px-8 py-3 text-sm font-semibold text-white hover:bg-white/10 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                Post a Task
-              </Link>
+    <>
+      <section className="border-b-2 border-cw-line bg-freelance text-white">
+        <div className="halftone">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:py-20">
+            <div>
+              <h1 className="text-5xl font-extrabold leading-[1.02] sm:text-6xl lg:text-7xl">
+                {firstName ? `Hi ${firstName}, ` : 'Your campus, '}
+                <span className="text-sun">{firstName ? 'what’s next?' : 'your marketplace.'}</span>
+              </h1>
+              <p className="mt-5 max-w-xl text-lg text-white/90">
+                Earn from paid tasks, swap skills for free and find teammates, all with verified students from your college.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Link to="/browse" className="btn-sun h-12 px-6 text-base">
+                  Browse posts <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link to={user ? '/new' : '/register'} className="btn-stamp h-12 border-ink bg-white px-6 text-base text-ink">
+                  {user ? <><Plus className="h-4 w-4" /> Post something</> : 'Join with college email'}
+                </Link>
+              </div>
+            </div>
+            {listings?.length > 0 && (
+              <div className="hidden gap-3 lg:grid" aria-label={visitor ? 'Example posts' : 'Newest posts'}>
+                {listings.slice(0, 3).map((l) => <HeroPost key={l.id} listing={l} />)}
+              </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* Features */}
-      <section className="mx-auto max-w-5xl px-4 py-16 relative z-10">
-        <h2 className="text-center text-3xl font-bold text-cw-text-1 font-serif">Three modes, one platform</h2>
-        <p className="mx-auto mt-2 max-w-lg text-center text-sm text-cw-text-2">
-          Whether you want to earn money, trade knowledge, or build a team, SkillBridge has you covered.
-        </p>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <section className="pt-12">
+          <h2 className="text-2xl font-extrabold sm:text-3xl">Browse by category</h2>
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {CATEGORIES.map(({ key, label, icon: Icon }) => (
+              <Link key={key} to={`/browse?category=${key}`} className="card card-link flex items-center gap-3 !p-3 sm:!p-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cw-bg-alt">
+                  <Icon className="h-5 w-5 text-cw-accent" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold leading-tight">{label}</span>
+                  <span className="text-xs text-cw-text-3">{visitor ? 'See examples' : counts[key] ? `${counts[key]} open` : 'None open yet'}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map((f) => (
-            <Link
-              to={f.link}
-              key={f.title}
-              className={`animate-fade-in rounded-2xl border bg-gradient-to-b p-6 ${f.color} transition hover:shadow-md block bg-cw-surface/50 overflow-hidden`}
-            >
-              <span className="text-3xl">{f.icon}</span>
-              <h3 className={`mt-3 text-lg font-semibold ${f.accent} font-serif`}>{f.title}</h3>
-              <p className="mt-2 text-sm text-cw-text-2 leading-relaxed">{f.desc}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
+        <section className="pt-12">
+          <div className="mb-5 flex items-end justify-between gap-4">
+            <h2 className="text-2xl font-extrabold sm:text-3xl">{visitor ? 'What students post' : college?.campus ? `Fresh at ${college.campus}` : 'Fresh on campus'}</h2>
+            <Link to="/browse" className="shrink-0 py-2 text-sm font-bold text-cw-accent underline">{visitor ? 'See all examples' : 'See all posts'}</Link>
+          </div>
+          {visitor && <ExampleNote className="mb-5" />}
+          {listings === null && <ListingGridSkeleton />}
+          {error && <ErrorState message={error} onRetry={load} />}
+          {listings?.length === 0 && !error && (
+            <EmptyState icon={Sparkles} title="Be the first to post" action={<Link to={user ? '/new' : '/register'} className="btn-primary">Create a post</Link>}>
+              Nothing is open right now. Post a task, a swap or a team and it will show up here.
+            </EmptyState>
+          )}
+          {listings?.length > 0 && <ListingGrid>{listings.slice(0, 6).map((l) => <ListingCard key={l.id} listing={l} />)}</ListingGrid>}
+        </section>
 
-      {/* How it works */}
-      <section className="border-t border-cw-accent/10 bg-cw-surface px-4 py-16 relative z-10">
-        <div className="mx-auto max-w-3xl">
-          <h2 className="text-center text-3xl font-bold text-cw-text-1 font-serif">How it works</h2>
-          <div className="mt-10 space-y-8">
-            {STEPS.map((s) => (
-              <div key={s.num} className="flex gap-5 animate-fade-in">
-                <div className="flex-shrink-0 flex h-12 w-12 items-center justify-center rounded-xl bg-cw-accent text-sm font-bold text-white">
-                  {s.num}
-                </div>
-                <div>
-                  <h3 className="font-semibold text-cw-text-1 text-lg">{s.title}</h3>
-                  <p className="mt-1 text-sm text-cw-text-2">{s.desc}</p>
-                </div>
+        <section className="pt-14">
+          <h2 className="text-2xl font-extrabold sm:text-3xl">Three ways to use SkillBridge</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            {WAYS.map(({ mode, icon: Icon, fill, title, text, action }) => (
+              <Link key={mode} to={`/browse?mode=${mode}`} className="card card-link group flex flex-col">
+                <span className={`flex h-12 w-12 items-center justify-center rounded-xl text-white ${fill}`}><Icon className="h-6 w-6" aria-hidden="true" /></span>
+                <h3 className="mt-4 font-display text-xl font-bold">{title}</h3>
+                <p className="mt-1 text-sm text-cw-text-2">{text}</p>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-cw-accent">{action} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="pt-14">
+          <h2 className="text-2xl font-extrabold sm:text-3xl">Why students use it</h2>
+          <div className="mt-5 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+            {REASONS.map(({ icon: Icon, title, text }) => (
+              <div key={title}>
+                <Icon className="h-6 w-6 text-cw-accent" aria-hidden="true" />
+                <h3 className="mt-3 font-bold">{title}</h3>
+                <p className="mt-1 text-sm text-cw-text-2">{text}</p>
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* CTA */}
-      <section className="px-4 py-16 text-center relative z-10">
-        <div className="mx-auto max-w-md">
-          <h2 className="text-3xl font-bold text-cw-text-1 font-serif">Ready to get started?</h2>
-          <p className="mt-2 text-sm text-cw-text-2">
-            Join your campus community and start collaborating today.
-          </p>
-          <Link
-            to={user ? '/browse' : '/login'}
-            className="btn-primary mt-6 inline-flex rounded-full px-8 py-3"
-          >
-            {user ? 'Browse Listings' : 'Sign In Now'}
-          </Link>
-        </div>
-      </section>
-    </div>
+        <section className="mt-14 flex flex-col gap-5 rounded-2xl bg-ink p-6 text-white sm:p-10 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="text-2xl font-extrabold sm:text-3xl">{user ? 'Need a hand with something?' : 'Your college email is all you need'}</h2>
+            <p className="mt-2 max-w-xl text-white/80">
+              {user ? 'Describe the task, set a budget and pick from the bids you get.' : 'Sign up in a minute with a one-time code. If your college is not listed, you can ask us to add it.'}
+            </p>
+          </div>
+          <Link to={user ? '/new' : '/register'} className="btn-sun h-12 shrink-0 px-6 text-base">{user ? 'Post a task' : 'Create your account'}</Link>
+        </section>
+      </div>
+    </>
   );
 }

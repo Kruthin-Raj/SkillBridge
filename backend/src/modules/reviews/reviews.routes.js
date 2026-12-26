@@ -4,6 +4,7 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { assertCanSeeListing, assertCanSeeUser } from '../../utils/campus.js';
 import { getAcceptedParticipantIds } from '../../utils/listingParticipants.js';
 
 /**
@@ -109,11 +110,23 @@ async function applyRating(userId) {
 /** GET /api/reviews?user_id=... | ?reviewer_id=... | ?listing_id=... */
 router.get(
   '/',
+  requireAuth,
   asyncHandler(async (req, res) => {
     const { user_id: userId, reviewer_id: reviewerId, listing_id: listingId } = req.query;
 
     if (!userId && !reviewerId && !listingId) {
       throw ApiError.badRequest('user_id, reviewer_id, or listing_id query parameter is required');
+    }
+
+    for (const id of [userId, reviewerId].filter(Boolean)) {
+      const user = await db.findOne(TABLES.users, { id });
+      if (!user) throw ApiError.notFound('User not found');
+      await assertCanSeeUser(req.user, user);
+    }
+    if (listingId) {
+      const listing = await db.findOne(TABLES.listings, { id: listingId });
+      if (!listing) throw ApiError.notFound('Listing not found');
+      await assertCanSeeListing(req.user, listing);
     }
 
     const where = {};

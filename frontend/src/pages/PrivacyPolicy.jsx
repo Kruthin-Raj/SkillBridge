@@ -9,25 +9,21 @@ import { Link } from 'react-router-dom';
 export default function PrivacyPolicy() {
   const HIGHLIGHTS = [
     {
-      icon: '🎓',
       title: 'Verified Campus Perimeter',
       desc: 'All marketplace activity is restricted to authenticated college students. Your profile is never indexed for external web crawlers or public ad networks.',
       color: 'border-l-cw-accent',
     },
     {
-      icon: '🚫',
       title: 'Zero Data Commercialization',
       desc: 'We do not sell, rent, or monetize student data, resumes, or contact details to third-party advertisers, recruiters, or data brokers.',
       color: 'border-l-freelance',
     },
     {
-      icon: '🔒',
       title: 'Enterprise Encryption & RLS',
       desc: 'Passwords are irreversibly salted and hashed with bcrypt. All database tables utilize Row-Level Security (RLS) and encrypted SSL/TLS data transit.',
       color: 'border-l-indigo-500',
     },
     {
-      icon: '⚡',
       title: 'Full Student Ownership',
       desc: 'You have full autonomy over your skills, listings, and profile data. You may request complete account and data removal at any time.',
       color: 'border-l-amber-500',
@@ -63,7 +59,8 @@ export default function PrivacyPolicy() {
       title: '3. Data Sharing & Privacy Scoping',
       content: [
         'SkillBridge is built on strict data minimization and campus isolation:',
-        '• Campus Scoping: Your public profile, offered skills, and active listings are visible only to verified peers within your college community.',
+        '• Campus Scoping: Your public profile, offered skills, and active listings are visible only to signed-in students of your own college, the students you already work with, and our moderation team. Visitors see example posts only.',
+        '• Several Campuses: Where one college email domain covers more than one campus, students choose their campus and only see that campus. The choice is made by the student, and our team can correct it.',
         '• Private Credentials: Your hashed password, student roll number, and administrative audit logs are never displayed publicly to other students.',
         '• Project Workspaces: When a freelance bid or skill swap is mutually accepted, direct workspace messaging is enabled strictly between the participating students.',
         '• No Third-Party Selling: We never sell or license student data to external marketers, analytics companies, or ad platforms.',
@@ -93,29 +90,10 @@ export default function PrivacyPolicy() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-10 animate-fade-in pb-12">
-      {/* Header Banner */}
-      <div className="card border-cw-accent/20 bg-gradient-to-r from-cw-surface to-cw-bg-alt p-8 sm:p-10 shadow-sm relative overflow-hidden">
-        <div className="absolute right-0 top-0 -mt-6 -mr-6 w-32 h-32 bg-cw-accent/5 rounded-full blur-2xl pointer-events-none" />
-        
-        <div className="relative z-10 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-cw-accent/10 px-3 py-1 text-xs font-semibold text-cw-accent border border-cw-accent/20">
-              Campus Privacy Policy
-            </span>
-            <span className="text-xs text-cw-text-3">
-              Last updated: October 2026
-            </span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-cw-text-1 tracking-tight font-serif">
-            Privacy & Data Commitment
-          </h1>
-
-          <p className="text-sm sm:text-base text-cw-text-2 max-w-2xl leading-relaxed">
-            SkillBridge was built for students, by students. We believe peer collaboration requires uncompromising trust, verified privacy, and zero data exploitation.
-          </p>
-        </div>
-      </div>
+      <header>
+        <h1 className="text-4xl font-extrabold sm:text-5xl">Privacy</h1>
+        <p className="mt-3 max-w-2xl text-cw-text-2">What we keep about you, who can see it and what you can do about it. Last updated December 2026.</p>
+      </header>
 
       {/* Core Privacy Highlights */}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -125,7 +103,6 @@ export default function PrivacyPolicy() {
             className={`card border-l-4 ${item.color} p-5 hover:shadow-md transition-shadow`}
           >
             <div className="flex items-start gap-3.5">
-              <span className="text-2xl flex-shrink-0">{item.icon}</span>
               <div>
                 <h2 className="text-base font-bold text-cw-text-1">{item.title}</h2>
                 <p className="mt-1 text-xs sm:text-sm text-cw-text-2 leading-relaxed">

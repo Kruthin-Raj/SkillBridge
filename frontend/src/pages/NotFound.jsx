@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { Compass } from 'lucide-react';
+import { EmptyState } from '../components/ui';
 
 /**
  * React page component for NotFound view.
@@ -8,14 +10,8 @@ import { Link } from 'react-router-dom';
 
 export default function NotFound() {
   return (
-    <div className="mx-auto max-w-md text-center">
-      <h1 className="text-3xl font-bold">Page not found</h1>
-      <p className="mt-2 text-sm text-cw-text-2">
-        That link does not lead anywhere on SkillBridge.
-      </p>
-      <Link to="/" className="btn-primary mt-6">
-        Back to browse
-      </Link>
+    <div className="mx-auto max-w-lg">
+      <EmptyState icon={Compass} title="Page not found" action={<Link to="/browse" className="btn-primary">Browse posts</Link>}>That link does not lead anywhere on SkillBridge.</EmptyState>
     </div>
   );
 }

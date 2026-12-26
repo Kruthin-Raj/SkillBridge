@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Flag } from 'lucide-react';
 import ReportModal from './ReportModal';
+import { Avatar } from './ui';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -17,40 +19,19 @@ export default function ParticipantCard({ user, role, listingId }) {
 
   return (
     <>
-      <div className="card flex items-center justify-between">
-        <Link to={`/users/${user.id}`} className="flex items-center gap-3 min-w-0 group">
-          <div className="h-10 w-10 flex-shrink-0 rounded-full bg-cw-bg-alt overflow-hidden flex items-center justify-center">
-            {user.avatar_url ? (
-              <img src={user.avatar_url} alt={user.full_name} className="h-full w-full object-cover" />
-            ) : (
-              <span className="text-cw-text-3 font-semibold">{user.full_name?.charAt(0) || '?'}</span>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-cw-text-1 group-hover:text-cw-accent transition-colors truncate">
-              {user.full_name || 'Student'}
-            </p>
-            <p className="text-xs text-cw-text-2 capitalize">{role.replace('_', ' ')}</p>
-          </div>
+      <div className="card flex items-center gap-3 !p-3">
+        <Link to={`/users/${user.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:underline">
+          <Avatar user={user} className="!h-10 !w-10" />
+          <span className="min-w-0">
+            <span className="block truncate font-bold">{user.full_name || 'Student'}</span>
+            <span className="block text-xs capitalize text-cw-text-3">{role.replace('_', ' ')}</span>
+          </span>
         </Link>
-        
         {currentUser && currentUser.id !== user.id && (
-          <button 
-            onClick={() => setReportOpen(true)}
-            className="text-xs font-medium text-red-600 hover:text-red-800 transition-colors"
-          >
-            Report Issue
-          </button>
+          <button type="button" onClick={() => setReportOpen(true)} aria-label={`Report ${user.full_name || 'student'}`} title="Report a problem" className="icon-btn"><Flag className="h-4 w-4" /></button>
         )}
       </div>
-
-      {reportOpen && (
-        <ReportModal 
-          reportedUser={user}
-          listingId={listingId}
-          onClose={() => setReportOpen(false)} 
-        />
-      )}
+      {reportOpen && <ReportModal reportedUser={user} listingId={listingId} onClose={() => setReportOpen(false)} />}
     </>
   );
 }

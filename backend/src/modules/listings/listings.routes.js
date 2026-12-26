@@ -4,6 +4,8 @@ import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { assertCanSeeListing, assertCanSeeUser, collegeFilter, describeCollege } from '../../utils/campus.js';
+import { withOwners } from '../../utils/listingCards.js';
 import { assertListingParticipant } from '../../utils/listingParticipants.js';
 
 /**
@@ -51,33 +53,19 @@ const createSchema = z.discriminatedUnion('mode', [freelanceSchema, exchangeSche
 
 const statusSchema = z.object({ status: z.enum(LISTING_STATUSES) });
 
-/** GET /api/listings?mode=freelance - browse open listings. */
+/** GET /api/listings?mode=freelance - open posts from the caller's own college or campus. */
 router.get(
   '/',
+  requireAuth,
   asyncHandler(async (req, res) => {
-    // Attempt to extract token to filter by college
-    let token = null;
-    const header = req.headers.authorization || '';
-    if (header.startsWith('Bearer ')) {
-      token = header.substring(7).trim();
-      if (token === 'null' || token === 'undefined') token = null;
-    }
-    let userCollegeId = null;
-    if (token) {
-      try {
-        const payload = (await import('jsonwebtoken')).default.verify(token, (await import('../../config/env.js')).env.jwtSecret);
-        userCollegeId = payload.college_id;
-      } catch (err) {}
-    }
-
     const where = {};
-    if (userCollegeId) {
-      where.college_id = userCollegeId;
-    }
     if (req.query.owner_id) {
-      where.owner_id = req.query.owner_id;
+      const owner = await db.findOne(TABLES.users, { id: req.query.owner_id });
+      if (!owner) throw ApiError.notFound('User not found');
+      await assertCanSeeUser(req.user, owner);
+      where.owner_id = owner.id;
     } else {
-      where.status = 'open';
+      Object.assign(where, await collegeFilter(req.user), { status: 'open' });
     }
     if (req.query.mode) {
       if (!LISTING_MODES.includes(req.query.mode)) {
@@ -97,30 +85,19 @@ router.get(
       return true;
     });
 
-    res.json({ listings: listings.slice(0, 50) });
+    res.json({ listings: await withOwners(listings.slice(0, 50)) });
   })
 );
 
 /** GET /api/listings/:id */
 router.get(
   '/:id',
+  requireAuth,
   asyncHandler(async (req, res) => {
-    let token = null;
-    const header = req.headers.authorization || '';
-    if (header.startsWith('Bearer ')) {
-      token = header.substring(7).trim();
-      if (token === 'null' || token === 'undefined') token = null;
-    }
-    let userId = null;
-    if (token) {
-      try {
-        const payload = (await import('jsonwebtoken')).default.verify(token, (await import('../../config/env.js')).env.jwtSecret);
-        userId = payload.sub;
-      } catch (err) {}
-    }
-
+    const userId = req.user.id;
     const listing = await db.findOne(TABLES.listings, { id: req.params.id });
     if (!listing) throw ApiError.notFound('Listing not found');
+    await assertCanSeeListing(req.user, listing);
 
     const owner = await db.findOne(TABLES.users, { id: listing.owner_id });
     if (owner) {
@@ -128,6 +105,8 @@ router.get(
         id: owner.id,
         full_name: owner.full_name,
         avatar_url: owner.avatar_url,
+        rating_average: owner.rating_average ?? 0,
+        rating_count: owner.rating_count ?? 0,
       };
     }
 
@@ -222,6 +201,9 @@ router.post(
   requireAuth,
   asyncHandler(async (req, res) => {
     const payload = createSchema.parse(req.body);
+    const college = await describeCollege(req.user.college_id);
+    if (!college) throw ApiError.badRequest('Only student accounts can post, because a post belongs to a college');
+    if (college.must_choose_campus) throw ApiError.badRequest('Choose your campus before you post');
     const listing = await db.insert(TABLES.listings, {
       ...payload,
       owner_id: req.user.id,

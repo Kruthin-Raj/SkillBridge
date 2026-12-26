@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { db, TABLES } from '../db/index.js';
 import { ApiError } from '../utils/ApiError.js';
+import { isAdminEmail } from './requireAdmin.js';
 import { recordUserActivity } from '../services/loginTracker.js';
 
 /**
@@ -9,6 +10,16 @@ import { recordUserActivity } from '../services/loginTracker.js';
  * @author = kruthinraj
  * @date = 2026-08-22
  */
+
+/** Links an older account without a college to the one its email address belongs to. */
+async function linkCollege(user) {
+  if (isAdminEmail(user.email)) return null;
+  const college = await db.findOne(TABLES.colleges, { domain: String(user.email).split('@')[1] ?? '' });
+  if (!college) return null;
+  await db.update(TABLES.users, { id: user.id }, { college_id: college.id });
+  await db.updateMany(TABLES.listings, { owner_id: user.id }, { college_id: college.id });
+  return college.id;
+}
 
 /**
  * Reads the Bearer token, verifies it and puts the caller on `req.user`.
@@ -36,11 +47,14 @@ export async function requireAuth(req, _res, next) {
 
     // Check if the user has been blocked
     const userRecord = await db.findOne(TABLES.users, { id: userId });
-    if (userRecord && userRecord.is_blocked) {
+    if (!userRecord) return next(ApiError.unauthorized('User not found (please sign in again)'));
+    if (userRecord.is_blocked) {
       return next(ApiError.unauthorized('Your account has been blocked. Please contact support.'));
     }
 
-    req.user = { id: userId, email: payload.email, college_id: userRecord?.college_id || null };
+    // The college comes from the account, not the token, so a change of campus applies at once
+    const collegeId = userRecord.college_id || (await linkCollege(userRecord));
+    req.user = { id: userId, email: payload.email, college_id: collegeId };
     // Real-time last seen tracking
     recordUserActivity(userId).catch(() => {});
     return next();

@@ -17,6 +17,8 @@ import {
   sanitizeUser,
   setPassword,
 } from './auth.service.js';
+import { getStaffAccess } from '../../middleware/requireAdmin.js';
+import { describeCollege } from '../../utils/campus.js';
 import { recordUserActivity } from '../../services/loginTracker.js';
 
 /**
@@ -126,7 +128,9 @@ router.get(
     recordUserActivity(req.user.id).catch(() => {});
     const user = await getUserById(req.user.id);
     const hasPassword = Boolean(user.password_hash);
-    res.json({ user: sanitizeUser(user), hasPassword });
+    const staff = await getStaffAccess(req.user);
+    const college = staff.role === 'admin' ? null : await describeCollege(req.user.college_id);
+    res.json({ user: sanitizeUser(user), hasPassword, staff, college });
   })
 );
 

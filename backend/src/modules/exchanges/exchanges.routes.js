@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { db, TABLES } from '../../db/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
+import { withOwners } from '../../utils/listingCards.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { assertCanJoin, collegeFilter } from '../../utils/campus.js';
 
 /**
  * Express API routes for exchanges module.
@@ -75,7 +77,7 @@ router.get(
 
     const open = await db.findMany(
       TABLES.listings,
-      { mode: 'exchange', status: 'open' },
+      { ...(await collegeFilter(req.user)), mode: 'exchange', status: 'open' },
       { limit: 200 }
     );
 
@@ -98,7 +100,9 @@ router.get(
       .filter((match) => match.score > 0)
       .sort((a, b) => b.score - a.score);
 
-    res.json({ matches });
+    // Cards show who posted each swap
+    const listings = await withOwners(matches.map((match) => match.listing));
+    res.json({ matches: matches.map((match, i) => ({ ...match, listing: listings[i] })) });
   })
 );
 
@@ -168,6 +172,7 @@ router.post(
 
     const listing = await db.findOne(TABLES.listings, { id: listing_id });
     if (!listing) throw ApiError.notFound('Listing not found');
+    await assertCanJoin(req.user, listing);
     if (listing.mode !== 'exchange') throw ApiError.badRequest('That listing is not a skill exchange');
     if (listing.status !== 'open') throw ApiError.conflict('This listing is no longer open');
     if (listing.owner_id === req.user.id) {

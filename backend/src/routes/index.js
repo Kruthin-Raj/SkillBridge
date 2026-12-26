@@ -15,6 +15,8 @@ import supportRoutes from '../modules/support/support.routes.js';
 import searchRoutes from '../modules/search/search.routes.js';
 import collegesRoutes from '../modules/colleges/colleges.routes.js';
 import downloadRoutes from '../modules/download/download.routes.js';
+import savedRoutes from '../modules/saved/saved.routes.js';
+import announcementsRoutes from '../modules/announcements/announcements.routes.js';
 
 /**
  * Implementation file for index.
@@ -40,5 +42,7 @@ router.use('/support', supportRoutes);
 router.use('/search', searchRoutes);
 router.use('/colleges', collegesRoutes);
 router.use('/download', downloadRoutes);
+router.use('/saved', savedRoutes);
+router.use('/announcements', announcementsRoutes);
 
 export default router;
