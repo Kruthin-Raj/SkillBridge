@@ -52,6 +52,12 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
+      # The website offers the app files for download. The app itself does not need them,
+      # and packing the previous APK into each new one would make every build bigger.
+      - name: Leave download files out of the app
+        working-directory: frontend
+        run: rm -rf dist/downloads
+
       - name: Sync Capacitor Android
         working-directory: frontend
         run: pnpm exec cap sync android
