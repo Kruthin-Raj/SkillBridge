@@ -18,7 +18,15 @@ export function createApp() {
   app.set('trust proxy', 1);
 
   app.use(cors({ origin: env.corsOrigin, credentials: true }));
-  app.use(express.json({ limit: '500kb' }));
+  app.use(
+    express.json({
+      limit: '500kb',
+      // Cashfree signs the exact bytes it sends, so its webhook needs them unparsed
+      verify: (req, _res, buffer) => {
+        if (req.originalUrl.startsWith('/api/payments/webhook')) req.rawBody = buffer.toString('utf8');
+      },
+    })
+  );
   app.use(morgan(isDev ? 'dev' : 'combined'));
 
   /** Render pings this to check the service is alive. */

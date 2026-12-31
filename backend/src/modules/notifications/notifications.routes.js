@@ -13,6 +13,21 @@ import { getDetails } from '../../utils/userProfile.js';
 
 const router = Router();
 
+const PAYMENT_NEWS = {
+  payer: {
+    held: 'Your payment of {amount} is held until you approve the work',
+    disputed: 'A payment of {amount} is being looked at by our team',
+    released: '{amount} was released to the student',
+    refunded: '{amount} was refunded to you',
+  },
+  payee: {
+    held: '{amount} was paid online and is held until the work is approved',
+    disputed: 'A payment of {amount} is being looked at by our team',
+    released: '{amount} was released to you',
+    refunded: '{amount} was returned to the payer',
+  },
+};
+
 /**
  * Build notification objects by scanning recent activity relevant to the user.
  * This is a computed view — no dedicated notifications table needed.
@@ -20,7 +35,7 @@ const router = Router();
 async function buildNotifications(userId) {
   const notifications = [];
 
-  const [user, myListings, myBids, exchanges, myTeamApps, adminActions] = await Promise.all([
+  const [user, myListings, myBids, exchanges, myTeamApps, adminActions, paid, received] = await Promise.all([
     db.findOne(TABLES.users, { id: userId }),
     db.findMany(
       TABLES.listings,
@@ -32,6 +47,8 @@ async function buildNotifications(userId) {
     db.findMany(TABLES.exchanges, { owner_id: userId }, { limit: 100 }),
     db.findMany('team_applications', { applicant_id: userId }, { limit: 100 }).catch(() => []),
     db.findMany(TABLES.admin_actions, { user_id: userId }, { limit: 50 }).catch(() => []),
+    db.findMany('payments', { payer_id: userId }, { limit: 50 }).catch(() => []),
+    db.findMany('payments', { payee_id: userId }, { limit: 50 }).catch(() => []),
   ]);
 
   const lastRead = user?.last_read_at ? new Date(user.last_read_at) : new Date(0);
@@ -172,6 +189,20 @@ async function buildNotifications(userId) {
         read: new Date(app.updated_at || app.created_at) <= lastRead,
       });
     }
+  }
+
+  // 3.7 Online payments, for both students
+  for (const payment of [...paid, ...received]) {
+    const text = PAYMENT_NEWS[payment.payer_id === userId ? 'payer' : 'payee'][payment.status];
+    if (!text) continue;
+    notifications.push({
+      id: `payment-${payment.id}-${payment.status}`,
+      type: 'payment',
+      message: `${text.replace('{amount}', `₹${Number(payment.amount).toLocaleString('en-IN')}`)}: "${payment.listing_title}"`,
+      listing_id: payment.listing_id,
+      created_at: payment.status_at,
+      read: new Date(payment.status_at) <= lastRead,
+    });
   }
 
   // 4. Listings completed (that user posted)

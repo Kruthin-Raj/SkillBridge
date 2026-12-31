@@ -67,8 +67,19 @@ export default function PrivacyPolicy() {
       ],
     },
     {
+      id: 'payments',
+      title: '4. Online Payments',
+      content: [
+        'If you pay or are paid online, Cashfree Payments handles the money and needs some details to do so:',
+        '• When You Pay: We send Cashfree your mobile number, the amount and a customer number. You enter card, UPI or bank details on Cashfree’s own page and we never see them.',
+        '• When You Are Paid: We send Cashfree your name, email, mobile number, UPI ID or bank account, PAN and address proof number, because Indian rules require these checks. We do not store them. We keep only a shortened version, such as the last four digits of the account.',
+        '• What We Keep: Amounts, dates, the status of each payment and any problem that was reported. Payment records stay after a post or an account is deleted, because they are records of money.',
+        '• Direct UPI: If you add a UPI ID for direct payments, we store it and show it only to the person who has to pay you. To draw its QR code, the UPI ID and your name are sent to an outside image service (goqr.me).',
+      ],
+    },
+    {
       id: 'retention',
-      title: '4. Data Retention & Your Rights',
+      title: '5. Data Retention & Your Rights',
       content: [
         'You retain full control over your academic digital presence:',
         '• Editing & Updates: You can update your bio, offered skills, wanted skills, and avatar at any time directly through your Profile page.',
@@ -78,7 +89,7 @@ export default function PrivacyPolicy() {
     },
     {
       id: 'security',
-      title: '5. Security Architecture',
+      title: '6. Security Architecture',
       content: [
         'We enforce multi-layered engineering safeguards to protect student data:',
         '• Transport Encryption: All network traffic between your device and our servers is encrypted in transit using industry-standard HTTPS/TLS protocols.',

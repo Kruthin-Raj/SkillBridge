@@ -32,6 +32,13 @@ const ListingDetail = page(() => import('./pages/ListingDetail'));
 const Login = page(() => import('./pages/Login'));
 const NotFound = page(() => import('./pages/NotFound'));
 const Notifications = page(() => import('./pages/Notifications'));
+const PaymentReturn = page(() => import('./pages/PaymentReturn'));
+const policy = (name) => page(() => import('./pages/Policies').then((all) => ({ default: all[name] })));
+const Contact = policy('Contact');
+const Delivery = policy('Delivery');
+const Pricing = policy('Pricing');
+const Refunds = policy('Refunds');
+const Terms = policy('Terms');
 const PrivacyPolicy = page(() => import('./pages/PrivacyPolicy'));
 const Profile = page(() => import('./pages/Profile'));
 const ProfileSetup = page(() => import('./pages/ProfileSetup'));
@@ -46,7 +53,8 @@ const TITLES = [
   ['/exchanges', 'Matches'], ['/saved', 'Saved posts'], ['/earnings', 'Earnings'], ['/notifications', 'Notifications'],
   ['/profile', 'Settings'], ['/users', 'Student profile'], ['/search', 'Search'], ['/support', 'Help & support'],
   ['/login', 'Sign in'], ['/register', 'Join'], ['/forgot-password', 'Reset password'], ['/about', 'About'],
-  ['/privacy', 'Privacy'], ['/download', 'Get the app'],
+  ['/terms', 'Terms and conditions'], ['/refunds', 'Refunds and cancellations'], ['/pricing', 'Services and prices'], ['/delivery', 'Delivery'],
+  ['/contact', 'Contact us'], ['/payment', 'Payment'], ['/privacy', 'Privacy'], ['/download', 'Get the app'],
 ];
 
 /** Each new page starts at the top, with its own name in the browser tab. */
@@ -62,7 +70,7 @@ const Loading = <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6"><ListSkelet
 const member = (element) => <ProtectedRoute>{element}</ProtectedRoute>;
 
 /** Pages a student may open before choosing a campus. */
-const OPEN_PAGES = ['/support', '/about', '/privacy', '/download'];
+const OPEN_PAGES = ['/support', '/about', '/privacy', '/download', '/terms', '/refunds', '/pricing', '/delivery', '/contact'];
 
 function SiteLayout() {
   const { pathname } = useLocation();
@@ -114,6 +122,12 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/support" element={<Support />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/refunds" element={<Refunds />} />
+        <Route path="/pricing" element={<Pricing />} />
+        <Route path="/delivery" element={<Delivery />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/examples/:id" element={<ExamplePost />} />
         <Route path="/listings/:id" element={member(<ListingDetail />)} />
         <Route path="/users/:id" element={member(<PublicProfile />)} />

@@ -7,6 +7,7 @@ import { requireAuth } from '../../middleware/requireAuth.js';
 import { assertCanSeeListing, assertCanSeeUser, collegeFilter, describeCollege } from '../../utils/campus.js';
 import { withOwners } from '../../utils/listingCards.js';
 import { assertListingParticipant } from '../../utils/listingParticipants.js';
+import { assertNoOpenPayment, hasOnlinePayment } from '../../services/paymentsService.js';
 
 /**
  * Express API routes for listings module.
@@ -266,6 +267,7 @@ router.patch(
     if (listing.owner_id !== req.user.id) {
       throw ApiError.forbidden('Only the person who posted this listing can change its status');
     }
+    await assertNoOpenPayment(listing.id);
 
     const updated = await db.update(TABLES.listings, { id: listing.id }, { status });
     res.json({ listing: updated });
@@ -343,6 +345,7 @@ router.delete(
     if (listing.owner_id !== req.user.id) {
       throw ApiError.forbidden('Only the person who posted this listing can delete it');
     }
+    await assertNoOpenPayment(listing.id);
 
     await db.remove(TABLES.listings, { id: listing.id });
     res.json({ success: true });
@@ -430,6 +433,7 @@ router.patch(
       req.user.id,
       'Only listing participants can update settlement status'
     );
+    if (await hasOnlinePayment(listingId)) throw ApiError.conflict('This task is already paid online');
 
     const prev = settlementsStore.get(listingId) || {
       status: 'pending',

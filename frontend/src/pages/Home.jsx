@@ -18,7 +18,7 @@ const WAYS = [
 
 const REASONS = [
   { icon: BadgeCheck, title: 'Verified students', text: 'Everyone joins with a college email address.' },
-  { icon: HandCoins, title: 'No platform fee', text: 'You pay each other directly by UPI or cash.' },
+  { icon: HandCoins, title: 'Keep what you earn', text: 'You get the full price you agreed. SkillBridge takes no cut.' },
   { icon: MessageSquareText, title: 'A shared workspace', text: 'Chat, files and progress stay with each task.' },
   { icon: Star, title: 'Reviews that count', text: 'Finished work builds a rating others can trust.' },
 ];

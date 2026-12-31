@@ -15,6 +15,7 @@ import { logAction } from '../../utils/audit.js';
 import { addCampuses, collegeNames, collegesWithCampuses, moveToCampus, removeCampus } from '../../utils/campus.js';
 import { withOwners } from '../../utils/listingCards.js';
 import { sanitizeUser } from '../auth/auth.service.js';
+import { assertNoOpenPayment } from '../../services/paymentsService.js';
 import { getUserLastLogin } from '../../services/loginTracker.js';
 import {
   getAllCollegeRequests,
@@ -375,6 +376,7 @@ router.delete(
     
     const listing = await db.findOne(TABLES.listings, { id: listingId });
     if (!listing) throw ApiError.notFound('Listing not found');
+    await assertNoOpenPayment(listingId);
 
     await db.remove(TABLES.listings, { id: listingId });
     await logAction(req, 'listing.remove', listing.title);

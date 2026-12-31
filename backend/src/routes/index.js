@@ -16,6 +16,7 @@ import searchRoutes from '../modules/search/search.routes.js';
 import collegesRoutes from '../modules/colleges/colleges.routes.js';
 import downloadRoutes from '../modules/download/download.routes.js';
 import savedRoutes from '../modules/saved/saved.routes.js';
+import paymentsRoutes from '../modules/payments/payments.routes.js';
 import announcementsRoutes from '../modules/announcements/announcements.routes.js';
 
 /**
@@ -44,5 +45,6 @@ router.use('/colleges', collegesRoutes);
 router.use('/download', downloadRoutes);
 router.use('/saved', savedRoutes);
 router.use('/announcements', announcementsRoutes);
+router.use('/payments', paymentsRoutes);
 
 export default router;

@@ -16,7 +16,7 @@ export const STAFF_PERMISSIONS = {
 };
 
 export const ALL_PERMISSIONS = [
-  'users', 'reports', 'listings', 'support', 'announcements', 'colleges', 'staff', 'activity',
+  'users', 'reports', 'listings', 'support', 'announcements', 'colleges', 'staff', 'activity', 'payments',
 ];
 
 /**

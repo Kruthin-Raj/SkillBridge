@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bell, CircleCheck, CircleCheckBig, CircleX, HandCoins, LockOpen, Megaphone, Repeat2, Settings, TriangleAlert, UserMinus, UserPlus, Users,
+  Bell, CircleCheck, CircleCheckBig, CircleX, HandCoins, LockOpen, Megaphone, Repeat2, Settings, TriangleAlert, UserMinus, UserPlus, Users, Wallet,
 } from 'lucide-react';
 import ImageModal from '../components/ImageModal';
 import { EmptyState, ErrorState, ListSkeleton, PageHeading } from '../components/ui';
@@ -24,6 +24,7 @@ const TYPES = {
   team_accepted: [UserPlus, 'bg-team text-white'],
   team_removed: [UserMinus, 'bg-cw-bg-alt text-cw-text-2'],
   listing_completed: [CircleCheckBig, 'bg-freelance text-white'],
+  payment: [Wallet, 'bg-sun text-ink'],
   announcement: [Megaphone, 'bg-sun text-ink'],
   admin_warning: [TriangleAlert, 'bg-red-700 text-white'],
   admin_unblock: [LockOpen, 'bg-freelance text-white'],

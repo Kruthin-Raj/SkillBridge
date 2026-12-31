@@ -20,6 +20,7 @@ export default function CampusSettlementCard({
   isOwner,
   freelancer,
   onNotifyChat,
+  onStatus,
 }) {
   const toast = useToast();
   const amount = acceptedBid?.amount || listing.budget || 0;
@@ -64,6 +65,10 @@ export default function CampusSettlementCard({
 
   // If the listing itself is completed, treat settlement as confirmed
   const isSettled = isTaskCompleted || settlement.status === 'confirmed';
+
+  useEffect(() => {
+    onStatus?.(isSettled ? 'confirmed' : settlement.status);
+  }, [isSettled, settlement.status, onStatus]);
 
   // Persist settlement changes to localStorage
   useEffect(() => {

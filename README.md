@@ -45,6 +45,7 @@ All modes share **one listings table, one public student profile, and one unifie
   - Students place competitive bids on paid freelance tasks.
   - **Anonymous Bidding**: Option to submit bids anonymously (`is_anonymous`), masking the student's name, avatar, and profile from competitors while remaining visible to the task owner.
   - **Bid Lifecycle Management**: Edit bid amounts/messages, withdraw pending bids, and automatic rejection of all competing pending bids once a winner is accepted.
+  - **Protected online payments (optional)**: Cashfree Easy Split holds the money for a task until the payer approves the work, with refunds, reports and staff decisions. Off until the keys are set, see [docs/CASHFREE.md](docs/CASHFREE.md).
   - **Direct Campus UPI Settlement**: In-app payment coordination card displaying UPI IDs and QR links for direct peer-to-peer settlement without middleman fees.
 
 - **In-App Messaging & Workspace Collaboration**:
