@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
-const OFF = { enabled: false, fee_percent: 0, max_hold_days: 30 };
+const OFF = { enabled: false, products: {} };
 let cached = null;
 
-/** Whether this site takes online payments, and on what terms. Off until the server says otherwise. */
-export function usePaymentConfig() {
+/** What can be bought, and for how much. Nothing until the server says so. */
+export function usePremiumConfig() {
   const [config, setConfig] = useState(cached ?? OFF);
   useEffect(() => {
     if (cached) return undefined;
@@ -13,8 +13,9 @@ export function usePaymentConfig() {
     api.payments
       .config()
       .then((found) => {
-        cached = found;
-        if (active) setConfig(found);
+        // An answer without products comes from an older server
+        cached = found.products ? found : OFF;
+        if (active) setConfig(cached);
       })
       .catch(() => {});
     return () => {

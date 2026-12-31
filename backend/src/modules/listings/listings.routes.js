@@ -7,7 +7,9 @@ import { requireAuth } from '../../middleware/requireAuth.js';
 import { assertCanSeeListing, assertCanSeeUser, collegeFilter, describeCollege } from '../../utils/campus.js';
 import { withOwners } from '../../utils/listingCards.js';
 import { assertListingParticipant } from '../../utils/listingParticipants.js';
-import { assertNoOpenPayment, hasOnlinePayment } from '../../services/paymentsService.js';
+import { notifyWordAlerts } from '../../services/pushService.js';
+import { isBoosted } from '../../services/premiumService.js';
+import { saveSettlement, settlementOf } from './settlement.js';
 
 /**
  * Express API routes for listings module.
@@ -75,7 +77,14 @@ router.get(
       where.mode = req.query.mode;
     }
 
-    let listings = await db.findMany(TABLES.listings, where, { limit: 100 });
+    const [newest, promoted] = await Promise.all([
+      db.findMany(TABLES.listings, where, { limit: 100 }),
+      // Asked separately, so that an older post still gets the place it was boosted to
+      req.query.owner_id ? [] : db.findMany(TABLES.listings, where, { orderBy: 'boosted_until', limit: 10 }),
+    ]);
+    const boosted = promoted.filter((l) => !l.is_quick && isBoosted(l));
+    const first = new Set(boosted.map((l) => l.id));
+    let listings = [...boosted, ...newest.filter((l) => !first.has(l.id))];
     
     // Filter out expired freelance listings (deadline in the past)
     const now = new Date();
@@ -212,6 +221,7 @@ router.post(
       status: 'open',
       worker_status: 'todo',
     });
+    await notifyWordAlerts(listing);
     res.status(201).json({ listing });
   })
 );
@@ -226,6 +236,7 @@ router.patch(
     if (listing.owner_id !== req.user.id) {
       throw ApiError.forbidden('Only the person who posted this listing can edit it');
     }
+    if (listing.is_quick) throw ApiError.badRequest('Only the price of a quick task can change');
     
     if (listing.status !== 'open') {
        throw ApiError.forbidden('Cannot edit a listing that is already in progress or completed. If you want to change people required, you can still do that in the post details.');
@@ -267,7 +278,10 @@ router.patch(
     if (listing.owner_id !== req.user.id) {
       throw ApiError.forbidden('Only the person who posted this listing can change its status');
     }
-    await assertNoOpenPayment(listing.id);
+    // Opening it again would leave the student who picked it attached, so that has its own request
+    if (listing.is_quick && !(status === 'completed' && listing.status === 'in_progress') && status !== 'cancelled') {
+      throw ApiError.conflict('A quick task can only be completed after somebody picked it');
+    }
 
     const updated = await db.update(TABLES.listings, { id: listing.id }, { status });
     res.json({ listing: updated });
@@ -345,72 +359,23 @@ router.delete(
     if (listing.owner_id !== req.user.id) {
       throw ApiError.forbidden('Only the person who posted this listing can delete it');
     }
-    await assertNoOpenPayment(listing.id);
 
     await db.remove(TABLES.listings, { id: listing.id });
     res.json({ success: true });
   })
 );
 
-const settlementsStore = new Map();
-
 /** GET /api/listings/:id/settlement - real-time campus settlement state */
 router.get(
   '/:id/settlement',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const listingId = req.params.id;
     const { listing } = await assertListingParticipant(
-      listingId,
+      req.params.id,
       req.user.id,
       'Only listing participants can view settlement status'
     );
-
-    if (settlementsStore.has(listingId)) {
-      return res.json({ settlement: settlementsStore.get(listingId) });
-    }
-
-    // Fallback: if task completed, it is confirmed
-    if (listing.status === 'completed') {
-      const confirmedState = {
-        status: 'confirmed',
-        method: 'upi',
-        upi_id: '',
-        updated_at: listing.updated_at || new Date().toISOString(),
-      };
-      settlementsStore.set(listingId, confirmedState);
-      return res.json({ settlement: confirmedState });
-    }
-
-    // Inspect messages for previous notices if store was restarted
-    try {
-      const messages = await db.findMany(
-        TABLES.messages,
-        { listing_id: listingId },
-        { orderBy: 'created_at', ascending: false, limit: 30 }
-      );
-      for (const m of messages) {
-        const text = m.content || '';
-        if (text.includes('Payment Confirmed')) {
-          const state = { status: 'confirmed', method: 'upi', upi_id: '', updated_at: m.created_at };
-          settlementsStore.set(listingId, state);
-          return res.json({ settlement: state });
-        }
-        if (text.includes('paid in Cash') || text.includes('💵 Cash')) {
-          const state = { status: 'sent', method: 'cash', upi_id: '', updated_at: m.created_at };
-          settlementsStore.set(listingId, state);
-          return res.json({ settlement: state });
-        }
-        if (text.includes('sent via UPI') || text.includes('💳 UPI')) {
-          const state = { status: 'sent', method: 'upi', upi_id: '', updated_at: m.created_at };
-          settlementsStore.set(listingId, state);
-          return res.json({ settlement: state });
-        }
-      }
-    } catch (_) {}
-
-    const defaultState = { status: 'pending', method: 'upi', upi_id: '', updated_at: null };
-    res.json({ settlement: defaultState });
+    res.json({ settlement: await settlementOf(listing) });
   })
 );
 
@@ -428,26 +393,13 @@ router.patch(
     const listingId = req.params.id;
     const patch = settlementPatchSchema.parse(req.body);
 
-    await assertListingParticipant(
+    const { listing } = await assertListingParticipant(
       listingId,
       req.user.id,
       'Only listing participants can update settlement status'
     );
-    if (await hasOnlinePayment(listingId)) throw ApiError.conflict('This task is already paid online');
 
-    const prev = settlementsStore.get(listingId) || {
-      status: 'pending',
-      method: 'upi',
-      upi_id: '',
-    };
-
-    const updated = {
-      ...prev,
-      ...patch,
-      updated_at: new Date().toISOString(),
-    };
-
-    settlementsStore.set(listingId, updated);
+    const updated = saveSettlement(listing, patch);
     res.json({ settlement: updated });
   })
 );

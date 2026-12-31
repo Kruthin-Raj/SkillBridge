@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Mail, MapPin, Phone } from 'lucide-react';
-import { usePaymentConfig } from '../hooks/usePaymentConfig';
+import { usePremiumConfig } from '../hooks/usePremiumConfig';
 import { BUSINESS, OPERATOR } from '../lib/business';
 import { DEMO_POSTS } from '../lib/demoPosts';
 import { formatINR } from '../lib/format';
@@ -56,7 +56,7 @@ export function Contact() {
     <Page title="Contact us" intro={BUSINESS.name ? `SkillBridge is run by ${BUSINESS.name}.` : 'Questions, problems and complaints are all welcome.'}>
       <ContactDetails />
       <Part title="Already a member?">
-        <p>A support ticket is the quickest way, because we can see the task you are writing about. For a payment problem, use “Report a problem” on the task itself so that the money stays held.</p>
+        <p>A support ticket is the quickest way, because we can see the task you are writing about.</p>
         <Link to="/support" className="btn-primary">Open support</Link>
       </Part>
     </Page>
@@ -64,18 +64,29 @@ export function Contact() {
 }
 
 export function Pricing() {
-  const { enabled, fee_percent: fee } = usePaymentConfig();
+  const { enabled, products } = usePremiumConfig();
   const examples = DEMO_POSTS.filter((p) => p.mode === 'freelance');
-  const free = ['Joining and having a profile', 'Posting tasks and bidding on them', 'Skill swaps', 'Finding or building a team'];
+  const free = ['Joining and having a profile', 'Posting tasks and bidding on them', 'Quick Picks', 'Skill swaps', 'Finding or building a team', 'Phone notifications'];
   return (
     <Page title="Services and prices" intro="SkillBridge is where students of one college find each other for paid tasks, skill swaps and team projects. All prices are in Indian rupees.">
       <Part title="What SkillBridge costs">
         <dl className="card divide-y divide-cw-border !p-0 text-cw-text-1">
           {free.map((name) => <div key={name} className="flex justify-between gap-4 px-4 py-3"><dt>{name}</dt><dd className="font-bold">₹0</dd></div>)}
-          {enabled && <div className="flex justify-between gap-4 px-4 py-3"><dt>Paying for a task online</dt><dd className="shrink-0 font-bold">{fee ? `${fee}% of the price` : '₹0'}</dd></div>}
         </dl>
-        <p>The student who does the work gets the full price you agreed. {enabled && fee > 0 && `The ${fee}% is added for the payer and shown before they pay.`}</p>
+        <p>Students pay each other directly. The student who does the work gets the full price you agreed.</p>
       </Part>
+      {enabled && (
+        <Part title="Optional extras">
+          <dl className="card divide-y divide-cw-border !p-0 text-cw-text-1">
+            {[
+              [`Boost: a post stays above others for ${products.boost.hours} hours`, products.boost.price],
+              ['Urgent: a quick task moves to the top until its time is up', products.urgent.price],
+              [`Premium pass: ${products.pass.days} days with ${products.pass.credits} boosts or urgent marks, word alerts, profile colours, the number of profile visitors and 6 quick tasks at once`, products.pass.price],
+            ].map(([name, price]) => <div key={name} className="flex justify-between gap-4 px-4 py-3"><dt>{name}</dt><dd className="font-bold">{formatINR(price)}</dd></div>)}
+          </dl>
+          <p>Each is one payment to SkillBridge through Cashfree. Nothing renews by itself.</p>
+        </Part>
+      )}
       <Part title="What tasks cost">
         <p>Students set their own prices. The person with the task names a budget, others bid, and the accepted bid is the price. These are example tasks:</p>
         <ul className="card !list-none divide-y divide-cw-border !space-y-0 !p-0 text-cw-text-1">
@@ -87,31 +98,36 @@ export function Pricing() {
 }
 
 export function Refunds() {
-  const { max_hold_days: days } = usePaymentConfig();
+  const { enabled } = usePremiumConfig();
   return (
-    <Page title="Refunds and cancellations" intro={`What happens to your money when a task does not work out. ${UPDATED}`}>
-      <Part title="Payments through SkillBridge">
-        <p>Where online payment is offered, Cashfree Payments collects the money and holds it for the task. It goes to the student who did the work when the payer approves it, or on the date shown on the task if nobody reports a problem.</p>
-      </Part>
-      <Part title="When you get a refund">
+    <Page title="Refunds and cancellations" intro={`What happens to your money when something does not work out. ${UPDATED}`}>
+      <Part title="Money for a task">
         <ul>
-          <li>The student doing the work can return the money at any time before it is released. You do not need to give a reason.</li>
-          <li>If the work was not delivered, or is not what you agreed, choose “Report a problem” on the task before that date. The money stays held while our team reads the task and its chat, and we then refund it or release it.</li>
-          <li>We aim to decide within 7 days. Cashfree can hold a payment for at most {days} days, and then pays the student who did the work.</li>
-          <li>If a task is paid twice, or was already cancelled when the payment arrived, the extra payment goes back by itself.</li>
+          <li>Students pay each other directly, by UPI or in cash. SkillBridge never has that money, so it cannot return it.</li>
+          <li>Pay when you have seen the work, or agree on parts for a bigger task. If something goes wrong, write in the task’s chat first and then report it. We can look at the task, warn the student or block the account.</li>
         </ul>
       </Part>
-      <Part title="How much, and how fast">
-        <p>A refund is the full amount you paid, including any online payment charge. It goes to the account or card you paid with, usually within 5 to 7 working days.</p>
-      </Part>
-      <Part title="When a refund is not possible">
-        <ul>
-          <li>You approved the work, or the date passed without a report. The money then belongs to the student who did the work.</li>
-          <li>You paid the other student directly by UPI or in cash. SkillBridge never had that money and cannot return it, but you can still report the student.</li>
-        </ul>
-      </Part>
+      {enabled ? (
+        <>
+          <Part title="Boost, Urgent and the Premium pass">
+            <ul>
+              <li>If your post was closed before the payment arrived, or you paid twice, the full amount goes back by itself.</li>
+              <li>If something you paid for did not work, <A to="/contact">contact us</A> within 7 days and we refund the full amount.</li>
+              <li>If you bought a pass by mistake, contact us within 7 days. We refund it in full if you have not used a free boost.</li>
+              <li>A boost or urgent mark that worked cannot be refunded, even if nobody answered your post.</li>
+            </ul>
+          </Part>
+          <Part title="How fast">
+            <p>A refund goes to the account or card you paid with, usually within 5 to 7 working days after we start it. The pass ends by itself, so there is nothing to cancel.</p>
+          </Part>
+        </>
+      ) : (
+        <Part title="Payments to SkillBridge">
+          <p>SkillBridge is free and takes no payments at the moment, so there is nothing to refund.</p>
+        </Part>
+      )}
       <Part title="Cancelling a task">
-        <p>You can close or delete a task for free until you accept a bid. After that, agree it with the other student first. If you already paid online, the money has to be returned or released before the task can be closed.</p>
+        <p>You can close or delete a task for free until you accept a bid. After that, agree it with the other student first.</p>
         <p>Something unclear? <A to="/contact">Contact us</A>.</p>
       </Part>
     </Page>
@@ -119,6 +135,7 @@ export function Refunds() {
 }
 
 export function Delivery() {
+  const { enabled } = usePremiumConfig();
   return (
     <Page title="Delivery" intro={`How finished work reaches you. ${UPDATED}`}>
       <Part title="Nothing is shipped">
@@ -128,14 +145,20 @@ export function Delivery() {
         <ul>
           <li>Files and links are shared in the task’s private chat. Lessons and help in person take place where the two students agree.</li>
           <li>Every task shows its deadline. The student who bids accepts that deadline.</li>
-          <li>If the work is late or missing, write in the chat first. If that does not help, report a problem as described under <A to="/refunds">refunds</A>.</li>
+          <li>If the work is late or missing, write in the chat first. If that does not help, report it from the task’s page.</li>
         </ul>
       </Part>
+      {enabled && (
+        <Part title="Boost, Urgent and the Premium pass">
+          <p>They start as soon as Cashfree confirms your payment, usually within a minute.</p>
+        </Part>
+      )}
     </Page>
   );
 }
 
 export function Terms() {
+  const { enabled } = usePremiumConfig();
   return (
     <Page title="Terms and conditions" intro={`The rules for using SkillBridge, which is run by ${OPERATOR}. By creating an account you accept them. ${UPDATED}`}>
       <Part title="What SkillBridge is">
@@ -145,7 +168,7 @@ export function Terms() {
         <ul>
           <li>You need your own email address from a college on our list, and one account per person.</li>
           <li>Keep your password to yourself. You are responsible for what happens in your account.</li>
-          <li>If you are under 18, use SkillBridge only with a parent’s or guardian’s permission. Paying and being paid online is for people aged 18 or older.</li>
+          <li>If you are under 18, use SkillBridge only with a parent’s or guardian’s permission.</li>
         </ul>
       </Part>
       <Part title="What is not allowed">
@@ -159,19 +182,26 @@ export function Terms() {
       </Part>
       <Part title="Paying for a task">
         <ul>
-          <li>The price is the accepted bid. Any charge for paying online is shown before you pay.</li>
-          <li>Online payments are handled by Cashfree Payments under its own terms. SkillBridge does not see your card or bank login.</li>
-          <li>Money paid online is held until the payer approves the work, or until the date shown on the task. <A to="/refunds">Refunds and cancellations</A> explains the rest.</li>
-          <li>If you both report a different story, our team decides from the task and its chat. You accept that decision for the money that is held. It does not take away your legal rights.</li>
-          <li>Money sent directly by UPI or in cash is between the two of you.</li>
+          <li>The price is the accepted bid, or the price of a quick task.</li>
+          <li>You pay each other directly, by UPI or in cash. That is between the two of you. SkillBridge does not hold, insure or refund that money.</li>
           <li>You are responsible for any tax on what you earn.</li>
         </ul>
       </Part>
+      {enabled && (
+        <Part title="Boost, Urgent and the Premium pass">
+          <ul>
+            <li>These are optional extras that you buy from SkillBridge at the price shown. Cashfree Payments handles the payment under its own terms, and we do not see your card or bank login.</li>
+            <li>They change how a post is shown. They do not promise bids or work, and never mean that we recommend somebody. Promoted posts are marked.</li>
+            <li>The pass runs for the days shown and does not renew by itself. <A to="/refunds">Refunds and cancellations</A> explains the rest.</li>
+            <li>All other rules still apply. We can remove a promoted post that breaks them, without a refund.</li>
+          </ul>
+        </Part>
+      )}
       <Part title="Your work and your posts">
-        <p>What you post stays yours, and you let us show it on SkillBridge. Unless you agree otherwise in the chat, finished work belongs to the person who paid for it once the payment is released.</p>
+        <p>What you post stays yours, and you let us show it on SkillBridge. Unless you agree otherwise in the chat, finished work belongs to the person who paid for it once they have paid.</p>
       </Part>
       <Part title="When rules are broken">
-        <p>We can remove posts, warn or block accounts, and hold a reported payment while we look into it. You can close your account whenever no payment is waiting, by sending a support ticket.</p>
+        <p>We can remove posts, and warn or block accounts. You can close your account at any time by sending a support ticket.</p>
       </Part>
       <Part title="What we can promise">
         <p>We check college email addresses, but we do not test anyone’s skills and cannot promise that a task will go well or that the site is always available. Nothing here limits rights you have under Indian law, which applies to these terms.</p>

@@ -65,6 +65,7 @@ export async function moveToCampus(user, campusId) {
   if (!campus) throw ApiError.badRequest('Choose a campus of your own college');
   await db.update(TABLES.users, { id: user.id }, { college_id: campus.id });
   await db.updateMany(TABLES.listings, { owner_id: user.id }, { college_id: campus.id });
+  await db.updateMany('push_devices', { user_id: user.id }, { college_id: campus.id });
   return campus;
 }
 
@@ -98,6 +99,7 @@ export async function removeCampus(campusId) {
     // Move people first: deleting a college row deletes the posts that point to it
     await db.updateMany(TABLES.users, { college_id: campus.id }, { college_id: college.id });
     await db.updateMany(TABLES.listings, { college_id: campus.id }, { college_id: college.id });
+    await db.updateMany('push_devices', { college_id: campus.id }, { college_id: college.id });
     await db.remove(TABLES.colleges, { id: campus.id });
   }
   return college;

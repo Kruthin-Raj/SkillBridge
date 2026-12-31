@@ -36,6 +36,10 @@ export const memoryDb = {
     return true;
   },
 
+  async hasColumn() {
+    return true;
+  },
+
   async insert(name, row) {
     const record = {
       id: randomUUID(),
@@ -60,10 +64,10 @@ export const memoryDb = {
       .map((row) => ({ ...row }));
   },
 
-  async findByIds(name, ids) {
+  async findByIds(name, ids, _columns, key = 'id') {
     const wanted = new Set(ids);
     return rowsOf(name)
-      .filter((row) => wanted.has(row.id))
+      .filter((row) => wanted.has(row[key]))
       .map((row) => ({ ...row }));
   },
 

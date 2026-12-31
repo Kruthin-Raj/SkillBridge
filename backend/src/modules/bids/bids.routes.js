@@ -5,6 +5,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { assertCanJoin, assertCanSeeListing } from '../../utils/campus.js';
+import { notifyUsers } from '../../services/pushService.js';
 
 /**
  * Express API routes for bids module.
@@ -116,6 +117,7 @@ router.post(
     const listing = await db.findOne(TABLES.listings, { id: payload.listing_id });
     if (!listing) throw ApiError.notFound('Listing not found');
     if (listing.mode !== 'freelance') throw ApiError.badRequest('Only freelance listings take bids');
+    if (listing.is_quick) throw ApiError.badRequest('Quick tasks take no bids. Reload the page and pick the task instead.');
     if (listing.status !== 'open') throw ApiError.conflict('This listing is no longer open');
     if (listing.owner_id === req.user.id) throw ApiError.forbidden('You cannot bid on your own listing');
     await assertCanJoin(req.user, listing);
@@ -156,6 +158,7 @@ router.post(
 
     bid.is_anonymous = isAnon;
     bid.message = cleanBidMessage(bid.message);
+    await notifyUsers([listing.owner_id], { type: 'new_bid', title: `New bid of ₹${bid.amount}`, body: listing.title, url: `/listings/${listing.id}` });
     res.status(201).json({ bid });
   })
 );
@@ -258,6 +261,7 @@ router.post(
       losers.map((b) => db.update(TABLES.bids, { id: b.id }, { status: 'rejected' }))
     );
 
+    await notifyUsers([bid.bidder_id], { type: 'bid_accepted', title: 'Your bid was accepted', body: listing.title, url: `/listings/${listing.id}` });
     res.json({ bid: accepted });
   })
 );

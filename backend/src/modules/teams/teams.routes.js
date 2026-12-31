@@ -5,6 +5,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { assertCanJoin } from '../../utils/campus.js';
+import { notifyUsers } from '../../services/pushService.js';
 
 /**
  * Express API routes for teams module.
@@ -83,6 +84,7 @@ router.post(
       applicant_id: req.user.id,
       status: 'pending',
     });
+    await notifyUsers([listing.owner_id], { type: 'team_application', title: `${req.user.full_name || 'A student'} wants to join your team`, body: listing.title, url: `/listings/${listing.id}` });
     res.status(201).json({ application });
   })
 );
@@ -116,6 +118,7 @@ router.post(
     }
 
     const accepted = await db.update('team_applications', { id: application.id }, { status: 'accepted' });
+    await notifyUsers([application.applicant_id], { type: 'team_accepted', title: 'You are in the team', body: listing.title, url: `/listings/${listing.id}` });
     res.json({ application: accepted });
   })
 );

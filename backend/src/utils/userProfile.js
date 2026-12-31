@@ -12,9 +12,13 @@ const webUrl = z
   .refine((v) => /^https?:\/\//i.test(v), 'Links must start with http:// or https://');
 
 export const MUTABLE_TYPES = [
-  'new_bid', 'bid_accepted', 'bid_rejected', 'exchange_proposal', 'team_application',
+  'message', 'post_alert', 'quick_task', 'quick_update', 'new_bid', 'bid_accepted', 'bid_rejected', 'exchange_proposal', 'team_application',
   'team_accepted', 'team_removed', 'listing_completed', 'announcement',
 ];
+
+/** Colours for the top of a profile, and words to watch new posts for. Both belong to the pass. */
+export const COVERS = ['violet', 'orange', 'blue', 'rose', 'ink', 'sun'];
+export const PREMIUM_DETAILS = ['cover', 'alert_words'];
 
 export const detailsSchema = z
   .object({
@@ -31,6 +35,8 @@ export const detailsSchema = z
         })
       )
       .max(8),
+    cover: z.enum(['', ...COVERS]),
+    alert_words: z.array(z.string().trim().min(2).max(30)).max(10),
     show_in_search: z.boolean(),
     show_department: z.boolean(),
     muted_types: z.array(z.enum(MUTABLE_TYPES)).max(MUTABLE_TYPES.length),
@@ -47,9 +53,10 @@ const DEFAULTS = {
   show_department: true,
   muted_types: [],
 };
+const PREMIUM_DEFAULTS = { cover: '', alert_words: [] };
 
 const pick = (row) =>
-  Object.fromEntries(Object.entries(DEFAULTS).map(([key, fallback]) => [key, row?.[key] ?? fallback]));
+  Object.fromEntries(Object.entries({ ...DEFAULTS, ...PREMIUM_DEFAULTS }).map(([key, fallback]) => [key, row?.[key] ?? fallback]));
 
 export async function getDetails(userId) {
   return pick(await db.findOne(TABLE, { user_id: userId }));
@@ -64,12 +71,13 @@ export async function saveDetails(userId, patch) {
 }
 
 /** What other people may see. Privacy choices and muted types stay private. */
-export function toPublicDetails(details) {
+export function toPublicDetails(details, premium = false) {
   const { headline, department, study_year, links, portfolio, show_department } = details;
   return {
     headline,
     links,
     portfolio,
+    cover: premium ? details.cover : '',
     department: show_department ? department : '',
     study_year: show_department ? study_year : '',
   };

@@ -4,6 +4,8 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { getLiveAnnouncements } from '../announcements/announcements.routes.js';
 import { getDetails } from '../../utils/userProfile.js';
+import { isPremium } from '../../services/premiumService.js';
+import { matchesWords } from '../../services/pushService.js';
 
 /**
  * Express API routes for notifications module.
@@ -13,20 +15,39 @@ import { getDetails } from '../../utils/userProfile.js';
 
 const router = Router();
 
-const PAYMENT_NEWS = {
-  payer: {
-    held: 'Your payment of {amount} is held until you approve the work',
-    disputed: 'A payment of {amount} is being looked at by our team',
-    released: '{amount} was released to the student',
-    refunded: '{amount} was refunded to you',
-  },
-  payee: {
-    held: '{amount} was paid online and is held until the work is approved',
-    disputed: 'A payment of {amount} is being looked at by our team',
-    released: '{amount} was released to you',
-    refunded: '{amount} was returned to the payer',
-  },
-};
+/** Quick tasks waiting at the student's college, and who picked or gave back their own. */
+async function buildQuickNews(user, myBids, myQuickTasks) {
+  const news = [];
+  const bids = myQuickTasks.flatMap(({ l, bids: list }) => list.map((bid) => ({ bid, listing: l })));
+  const names = new Map(
+    (await db.findByIds(TABLES.users, [...new Set(bids.map(({ bid }) => bid.bidder_id))], 'id, full_name')).map((u) => [u.id, u.full_name || 'A student'])
+  );
+  for (const { bid, listing } of bids) {
+    const name = names.get(bid.bidder_id) ?? 'A student';
+    if (bid.status === 'accepted') {
+      news.push({ id: `quick-picked-${bid.id}`, type: 'quick_update', message: `${name} picked your task "${listing.title}"`, listing_id: listing.id, created_at: bid.created_at });
+    } else if (bid.status === 'withdrawn') {
+      news.push({ id: `quick-dropped-${bid.id}`, type: 'quick_update', message: `${name} gave back your task "${listing.title}"`, listing_id: listing.id, created_at: bid.updated_at || bid.created_at });
+    }
+  }
+
+  if (!user?.college_id) return news;
+  const open = await db
+    .findMany(
+      TABLES.listings,
+      { college_id: user.college_id, is_quick: true, status: 'open' },
+      { limit: 30, columns: 'id, owner_id, title, budget, deadline, created_at, updated_at' }
+    )
+    .catch(() => []);
+  const tried = new Set(myBids.map((b) => b.listing_id));
+  for (const l of open) {
+    const minutes = Math.ceil((new Date(l.deadline) - Date.now()) / 60000);
+    if (minutes <= 0 || l.owner_id === user.id || tried.has(l.id)) continue;
+    const time = minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+    news.push({ id: `quick-${l.id}`, type: 'quick_task', message: `Quick task for ₹${l.budget}: "${l.title}", ${time} left`, listing_id: l.id, created_at: l.updated_at || l.created_at });
+  }
+  return news;
+}
 
 /**
  * Build notification objects by scanning recent activity relevant to the user.
@@ -35,7 +56,7 @@ const PAYMENT_NEWS = {
 async function buildNotifications(userId) {
   const notifications = [];
 
-  const [user, myListings, myBids, exchanges, myTeamApps, adminActions, paid, received] = await Promise.all([
+  const [user, myListings, myBids, exchanges, myTeamApps, adminActions, myQuick] = await Promise.all([
     db.findOne(TABLES.users, { id: userId }),
     db.findMany(
       TABLES.listings,
@@ -47,9 +68,10 @@ async function buildNotifications(userId) {
     db.findMany(TABLES.exchanges, { owner_id: userId }, { limit: 100 }),
     db.findMany('team_applications', { applicant_id: userId }, { limit: 100 }).catch(() => []),
     db.findMany(TABLES.admin_actions, { user_id: userId }, { limit: 50 }).catch(() => []),
-    db.findMany('payments', { payer_id: userId }, { limit: 50 }).catch(() => []),
-    db.findMany('payments', { payee_id: userId }, { limit: 50 }).catch(() => []),
+    // Asked separately: naming a missing column above would empty the whole list
+    db.findMany(TABLES.listings, { owner_id: userId, is_quick: true }, { limit: 100, columns: 'id' }).catch(() => []),
   ]);
+  const myQuickIds = new Set(myQuick.map((l) => l.id));
 
   const lastRead = user?.last_read_at ? new Date(user.last_read_at) : new Date(0);
 
@@ -98,8 +120,12 @@ async function buildNotifications(userId) {
     ),
   ]);
 
+  const quickNews = await buildQuickNews(user, myBids, bidsPerListing.filter(({ l }) => myQuickIds.has(l.id)));
+  notifications.push(...quickNews.map((n) => ({ ...n, read: new Date(n.created_at) <= lastRead })));
+
   // 1. New bids on user's listings
   for (const { l: listing, bids } of bidsPerListing) {
+    if (myQuickIds.has(listing.id)) continue;
     for (const bid of bids) {
       notifications.push({
         id: `bid-${bid.id}`,
@@ -114,6 +140,19 @@ async function buildNotifications(userId) {
 
   // 2. Bid accepted/rejected on listings user bid on
   for (const bid of myBids) {
+    if (listingCache.get(bid.listing_id)?.is_quick) {
+      if (bid.status === 'rejected') {
+        notifications.push({
+          id: `quick-ended-${bid.id}`,
+          type: 'quick_update',
+          message: `Somebody else will do "${listingCache.get(bid.listing_id).title}". You can stop working on it`,
+          listing_id: bid.listing_id,
+          created_at: bid.updated_at || bid.created_at,
+          read: new Date(bid.updated_at || bid.created_at) <= lastRead,
+        });
+      }
+      continue;
+    }
     if (bid.status === 'accepted') {
       const listing = listingCache.get(bid.listing_id);
       notifications.push({
@@ -191,20 +230,6 @@ async function buildNotifications(userId) {
     }
   }
 
-  // 3.7 Online payments, for both students
-  for (const payment of [...paid, ...received]) {
-    const text = PAYMENT_NEWS[payment.payer_id === userId ? 'payer' : 'payee'][payment.status];
-    if (!text) continue;
-    notifications.push({
-      id: `payment-${payment.id}-${payment.status}`,
-      type: 'payment',
-      message: `${text.replace('{amount}', `₹${Number(payment.amount).toLocaleString('en-IN')}`)}: "${payment.listing_title}"`,
-      listing_id: payment.listing_id,
-      created_at: payment.status_at,
-      read: new Date(payment.status_at) <= lastRead,
-    });
-  }
-
   // 4. Listings completed (that user posted)
   for (const listing of myListings) {
     if (listing.status === 'completed') {
@@ -254,6 +279,19 @@ async function buildNotifications(userId) {
       created_at: at,
       read: new Date(at) <= lastRead,
     });
+  }
+
+  // New posts with one of the words a pass holder is watching for
+  if (isPremium(user) && details.alert_words.length && user.college_id) {
+    const recent = await db.findMany(
+      TABLES.listings,
+      { college_id: user.college_id, status: 'open' },
+      { limit: 50, columns: 'id, owner_id, title, description, tags, skill_offered, skill_wanted, is_quick, created_at' }
+    );
+    for (const l of recent) {
+      if (l.is_quick || l.owner_id === userId || !matchesWords(l, details.alert_words)) continue;
+      notifications.push({ id: `alert-${l.id}`, type: 'post_alert', message: `A new post for you: "${l.title}"`, listing_id: l.id, created_at: l.created_at, read: new Date(l.created_at) <= lastRead });
+    }
   }
 
   // Types the student switched off in Settings. Messages from admins always arrive.

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { usePremiumConfig } from '../hooks/usePremiumConfig';
 
 /**
  * React page component for Privacy Policy view.
@@ -7,6 +8,7 @@ import { Link } from 'react-router-dom';
  */
 
 export default function PrivacyPolicy() {
+  const { enabled: premium } = usePremiumConfig();
   const HIGHLIGHTS = [
     {
       title: 'Verified Campus Perimeter',
@@ -51,6 +53,8 @@ export default function PrivacyPolicy() {
         '• Verifying that every user is an actively enrolled student belonging to an authorized collegiate institution.',
         '• Powering smart typo-tolerant search and matching algorithms to connect you with peers for tasks, tutoring, and hackathon teams.',
         '• Streaming real-time notification alerts (via Server-Sent Events) regarding bids, proposals, and application status changes.',
+        '• Phone Notifications: If you turn them on, we store an address that your browser creates for this. Messages are encrypted and travel through the notification service of your browser (Google, Apple, Mozilla or Microsoft). Signing out or turning them off ends it.',
+        '• Profile Visits: We remember which classmate opened a profile, so that the owner can be told how many did. We never show who it was.',
         '• Preventing academic fraud, spam, harassment, and enforcing campus community guidelines through our student moderation desk.',
       ],
     },
@@ -68,13 +72,11 @@ export default function PrivacyPolicy() {
     },
     {
       id: 'payments',
-      title: '4. Online Payments',
+      title: '4. Payments',
       content: [
-        'If you pay or are paid online, Cashfree Payments handles the money and needs some details to do so:',
-        '• When You Pay: We send Cashfree your mobile number, the amount and a customer number. You enter card, UPI or bank details on Cashfree’s own page and we never see them.',
-        '• When You Are Paid: We send Cashfree your name, email, mobile number, UPI ID or bank account, PAN and address proof number, because Indian rules require these checks. We do not store them. We keep only a shortened version, such as the last four digits of the account.',
-        '• What We Keep: Amounts, dates, the status of each payment and any problem that was reported. Payment records stay after a post or an account is deleted, because they are records of money.',
+        'Students pay each other directly, outside SkillBridge:',
         '• Direct UPI: If you add a UPI ID for direct payments, we store it and show it only to the person who has to pay you. To draw its QR code, the UPI ID and your name are sent to an outside image service (goqr.me).',
+        ...(premium ? ['• Boost, Urgent and Premium: We send Cashfree Payments your mobile number, the amount and a customer number. You enter card, UPI or bank details on Cashfree’s own page and we never see them. We keep what you bought, the amount and the date, also after your account is deleted, because they are records of money.'] : []),
       ],
     },
     {

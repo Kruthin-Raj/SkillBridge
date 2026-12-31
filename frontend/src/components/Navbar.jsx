@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell, Bookmark, ChevronRight, Compass, Download, Home, Info, LayoutDashboard, LifeBuoy, LogOut, Menu, Moon, Plus, Repeat2,
-  Settings, ShieldCheck, Sun, UserRound, Wallet, X,
+  Settings, ShieldCheck, Sun, UserRound, Wallet, X, Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -18,6 +18,7 @@ const BROWSE = { to: '/browse', label: 'Browse', icon: Compass };
 const MEMBER_LINKS = [
   HOME,
   BROWSE,
+  { to: '/quick', label: 'Quick Picks', icon: Zap },
   { to: '/exchanges', label: 'Matches', icon: Repeat2 },
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
 ];

@@ -54,7 +54,7 @@ export async function requireAuth(req, _res, next) {
 
     // The college comes from the account, not the token, so a change of campus applies at once
     const collegeId = userRecord.college_id || (await linkCollege(userRecord));
-    req.user = { id: userId, email: payload.email, college_id: collegeId };
+    req.user = { id: userId, email: payload.email, college_id: collegeId, full_name: userRecord.full_name, premium_until: userRecord.premium_until ?? null };
     // Real-time last seen tracking
     recordUserActivity(userId).catch(() => {});
     return next();

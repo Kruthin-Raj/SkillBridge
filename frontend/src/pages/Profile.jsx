@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bell, CircleCheck, Circle, ExternalLink, FolderOpen, Lock, Palette, ShieldCheck, Star, UserRound, Wallet } from 'lucide-react';
+import { Bell, CircleCheck, Circle, ExternalLink, FolderOpen, Lock, Palette, Rocket, ShieldCheck, Star, UserRound, Wallet } from 'lucide-react';
 import { ErrorState, ListSkeleton, PageHeading } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { usePremiumConfig } from '../hooks/usePremiumConfig';
 import { api } from '../lib/api';
 import { AccountSection, AppearanceSection, NotificationsSection, PaymentsSection, PrivacySection } from './settings/AccountSections';
+import PremiumSection from './settings/PremiumSection';
 import { PortfolioSection, ProfileSection, ReviewsSection } from './settings/ProfileSections';
 
 /**
@@ -17,6 +19,7 @@ const TABS = [
   { key: 'portfolio', label: 'Portfolio', icon: FolderOpen },
   { key: 'reviews', label: 'Reviews', icon: Star },
   { key: 'payments', label: 'Payments', icon: Wallet },
+  { key: 'premium', label: 'Premium', icon: Rocket },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'privacy', label: 'Privacy', icon: Lock },
   { key: 'appearance', label: 'Appearance', icon: Palette },
@@ -60,7 +63,9 @@ export default function Profile() {
   const [error, setError] = useState('');
   const [reviews, setReviews] = useState(null);
   const [reviewError, setReviewError] = useState('');
-  const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'profile';
+  const { enabled: premium } = usePremiumConfig();
+  const tabs = TABS.filter((t) => t.key !== 'premium' || premium);
+  const tab = tabs.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'profile';
   const open = (key) => setParams(key === 'profile' ? {} : { tab: key });
 
   const loadDetails = useCallback(() => {
@@ -92,7 +97,7 @@ export default function Profile() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <div className="min-w-0 lg:sticky lg:top-24">
           <nav aria-label="Settings" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:card lg:mx-0 lg:flex-col lg:!p-2">
-            {TABS.map(({ key, label, icon: Icon }) => (
+            {tabs.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
@@ -111,6 +116,7 @@ export default function Profile() {
           {tab === 'portfolio' && <PortfolioSection {...shared} />}
           {tab === 'reviews' && <ReviewsSection reviews={reviews} error={reviewError} onRetry={loadReviews} />}
           {tab === 'payments' && <PaymentsSection />}
+          {tab === 'premium' && <PremiumSection {...shared} />}
           {tab === 'notifications' && <NotificationsSection {...shared} />}
           {tab === 'privacy' && <PrivacySection {...shared} />}
           {tab === 'appearance' && <AppearanceSection />}

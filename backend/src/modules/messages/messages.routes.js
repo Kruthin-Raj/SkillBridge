@@ -5,6 +5,8 @@ import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { assertListingParticipant } from '../../utils/listingParticipants.js';
+import { currentChat } from '../../utils/quickPicks.js';
+import { notifyUsers } from '../../services/pushService.js';
 
 /**
  * Express API routes for messages module.
@@ -14,8 +16,16 @@ import { assertListingParticipant } from '../../utils/listingParticipants.js';
 
 const router = Router();
 
+/** A picture travels inside the message, before the text. */
+const PICTURE = /^\[IMG\]data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+\[\/IMG\]/;
+const textOf = (content) => content.replace(PICTURE, '').trim();
+
 const sendSchema = z.object({
-  content: z.string().min(1).max(1000),
+  content: z
+    .string()
+    .min(1)
+    .max(300000, 'This picture is too large')
+    .refine((c) => textOf(c).length <= 1000, 'A message can have up to 1,000 characters'),
 });
 
 /** GET /api/messages/:listing_id - retrieve chat history */
@@ -24,14 +34,16 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const { listing_id } = req.params;
-    await assertListingParticipant(listing_id, req.user.id);
+    const { listing } = await assertListingParticipant(listing_id, req.user.id);
 
     // Using a large limit since we don't have pagination yet
-    const messages = await db.findMany(
+    const history = await db.findMany(
       TABLES.messages,
       { listing_id },
       { orderBy: 'created_at', ascending: true, limit: 500 }
     );
+
+    const messages = await currentChat(listing, history);
 
     // Enrich messages with sender info
     const enriched = await Promise.all(
@@ -60,7 +72,7 @@ router.post(
     const { listing_id } = req.params;
     const { content } = sendSchema.parse(req.body);
 
-    await assertListingParticipant(listing_id, req.user.id);
+    const { listing, acceptedIds } = await assertListingParticipant(listing_id, req.user.id);
 
     const message = await db.insert(TABLES.messages, {
       listing_id,
@@ -69,7 +81,14 @@ router.post(
     });
 
     const sender = await db.findOne(TABLES.users, { id: req.user.id });
-    
+    const text = textOf(content);
+    await notifyUsers([listing.owner_id, ...acceptedIds].filter((id) => id !== req.user.id), {
+      type: 'message',
+      title: sender.full_name || 'New message',
+      body: text ? text.slice(0, 120) : 'Sent a picture',
+      url: `/listings/${listing_id}`,
+    });
+
     res.status(201).json({
       message: {
         ...message,

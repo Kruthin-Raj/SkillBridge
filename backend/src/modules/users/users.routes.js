@@ -6,7 +6,9 @@ import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { assertCanSeeUser, collegeFilter, describeCollege, moveToCampus } from '../../utils/campus.js';
-import { detailsSchema, getDetails, getHiddenUserIds, saveDetails, toPublicDetails } from '../../utils/userProfile.js';
+import { detailsSchema, getDetails, getHiddenUserIds, PREMIUM_DETAILS, saveDetails, toPublicDetails } from '../../utils/userProfile.js';
+import { countView } from '../../utils/profileViews.js';
+import { isPremium } from '../../services/premiumService.js';
 import { sanitizeUser } from '../auth/auth.service.js';
 
 /**
@@ -96,7 +98,9 @@ router.patch(
   '/me/details',
   requireAuth,
   asyncHandler(async (req, res) => {
-    res.json({ details: await saveDetails(req.user.id, detailsSchema.parse(req.body)) });
+    const patch = detailsSchema.parse(req.body);
+    if (PREMIUM_DETAILS.some((key) => patch[key]?.length) && !isPremium(req.user)) throw ApiError.forbidden('This is part of the Premium pass');
+    res.json({ details: await saveDetails(req.user.id, patch) });
   })
 );
 
@@ -121,7 +125,8 @@ router.get(
     const user = await db.findOne(TABLES.users, { id: req.params.id });
     if (!user) throw ApiError.notFound('User not found');
     await assertCanSeeUser(req.user, user);
-    const details = toPublicDetails(await getDetails(user.id));
+    const details = toPublicDetails(await getDetails(user.id), isPremium(user));
+    await countView(user.id, req.user.id);
     const college = await describeCollege(user.college_id);
     res.json({
       user: { ...toPublicProfile(user), ...details, college: [college?.name, college?.campus].filter(Boolean).join(', ') },

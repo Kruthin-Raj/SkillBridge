@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, LogOut, Mail, Monitor, Moon, Sun } from 'lucide-react';
 import PasswordInput from '../../components/PasswordInput';
+import PhoneAlerts from '../../components/PhoneAlerts';
 import { Field, Switch } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { api } from '../../lib/api';
 import { downloadFile, formatDate } from '../../lib/format';
-import PayoutSetup from './PayoutSetup';
 import { Section, useSave } from './shared';
 
 export function PaymentsSection() {
@@ -29,9 +29,7 @@ export function PaymentsSection() {
   };
 
   return (
-    <div className="space-y-6">
-    <PayoutSetup />
-    <Section title="Direct payments" text="Other students can also pay you directly by UPI. SkillBridge cannot hold or refund that money.">
+    <Section title="Payments" text="Students pay each other directly, by UPI or in cash. SkillBridge never holds that money and cannot refund it.">
       <form onSubmit={submit} className="max-w-md space-y-4">
         <Field label="Your UPI ID" hint="Shown only to the person who has to pay you for a task.">
           <input className="field" value={upi} onChange={(e) => setUpi(e.target.value)} maxLength={80} pattern="\s*[\w.\-]+@[A-Za-z0-9.\-]+\s*" title="It looks like name@bank" placeholder="name@bank" autoComplete="off" autoCapitalize="none" spellCheck={false} />
@@ -39,11 +37,13 @@ export function PaymentsSection() {
         <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save UPI ID'}</button>
       </form>
     </Section>
-    </div>
   );
 }
 
 const NOTICES = [
+  { types: ['message'], label: 'Chat messages', hint: 'Only on your devices, not under the bell' },
+  { types: ['quick_task'], label: 'New quick tasks', hint: 'A classmate needs something in the next minutes or hours' },
+  { types: ['quick_update'], label: 'Changes to your quick tasks', hint: 'Someone picks your task, gives it back or takes over from you' },
   { types: ['new_bid'], label: 'New bids', hint: 'Someone bids on your task' },
   { types: ['bid_accepted', 'bid_rejected'], label: 'Replies to your bids', hint: 'Your bid is accepted or not chosen' },
   { types: ['exchange_proposal'], label: 'Swap proposals', hint: 'Someone wants to swap skills with you' },
@@ -69,8 +69,9 @@ export function NotificationsSection({ details, setDetails }) {
   const muted = details.muted_types;
   const toggle = (types, on) => change({ muted_types: on ? muted.filter((t) => !types.includes(t)) : [...new Set([...muted, ...types])] });
   return (
-    <Section title="Notifications" text="Choose what appears under the bell. Messages about your account always arrive.">
-      <div className="divide-y divide-cw-border">
+    <Section title="Notifications" text="Choose what you hear about, under the bell and on your devices. Messages about your account always arrive.">
+      <PhoneAlerts />
+      <div className="mt-4 divide-y divide-cw-border">
         {NOTICES.map(({ types, label, hint }) => (
           <Switch key={label} label={label} hint={hint} disabled={saving} checked={!types.some((t) => muted.includes(t))} onChange={(on) => toggle(types, on)} />
         ))}

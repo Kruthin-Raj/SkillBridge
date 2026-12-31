@@ -60,6 +60,11 @@ export const supabaseDb = {
     return !error;
   },
 
+  async hasColumn(table, column) {
+    const { error } = await supabase.from(table).select(column).limit(1);
+    return !error;
+  },
+
   async insert(table, row) {
     try {
       const { data, error } = await supabase.from(table).insert(row).select().single();
@@ -96,7 +101,8 @@ export const supabaseDb = {
     try {
       const { orderBy = 'created_at', ascending = false, limit = 50, columns = '*' } = options;
       const { data, error } = await applyWhere(supabase.from(table).select(columns), where)
-        .order(orderBy, { ascending })
+        // Rows without a value come last, whichever way it is sorted
+        .order(orderBy, { ascending, nullsFirst: false })
         .limit(limit);
       if (error) {
         if (isMissingTable(error)) return memoryDb.findMany(table, where, options);
@@ -110,19 +116,23 @@ export const supabaseDb = {
     }
   },
 
-  /** Loads many rows in one request instead of one request each. */
-  async findByIds(table, ids, columns = '*') {
+  /** Loads many rows in one request instead of one request each. `key` is the column the IDs are in. */
+  async findByIds(table, ids, columns = '*', key = 'id') {
     if (!ids.length) return [];
+    // The IDs travel in the address, which has a limited length
+    if (ids.length > 150) {
+      return [...(await this.findByIds(table, ids.slice(0, 150), columns, key)), ...(await this.findByIds(table, ids.slice(150), columns, key))];
+    }
     try {
-      const { data, error } = await supabase.from(table).select(columns).in('id', ids);
+      const { data, error } = await supabase.from(table).select(columns).in(key, ids);
       if (error) {
-        if (isMissingTable(error)) return memoryDb.findByIds(table, ids);
+        if (isMissingTable(error)) return memoryDb.findByIds(table, ids, columns, key);
         fail(error);
       }
       return data ?? [];
     } catch (err) {
       if (err instanceof ApiError) throw err;
-      if (isMissingTable(err)) return memoryDb.findByIds(table, ids);
+      if (isMissingTable(err)) return memoryDb.findByIds(table, ids, columns, key);
       fail(err);
     }
   },

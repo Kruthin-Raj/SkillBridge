@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bell, CircleCheck, CircleCheckBig, CircleX, HandCoins, LockOpen, Megaphone, Repeat2, Settings, TriangleAlert, UserMinus, UserPlus, Users, Wallet,
+  Bell, CircleCheck, CircleCheckBig, CircleX, HandCoins, LockOpen, Megaphone, Repeat2, Search, Settings, TriangleAlert, UserMinus, UserPlus, Users, Zap,
 } from 'lucide-react';
 import ImageModal from '../components/ImageModal';
 import { EmptyState, ErrorState, ListSkeleton, PageHeading } from '../components/ui';
@@ -16,6 +16,8 @@ import { timeAgo } from '../lib/format';
  */
 
 const TYPES = {
+  quick_task: [Zap, 'bg-sun text-ink'],
+  quick_update: [Zap, 'bg-freelance text-white'],
   new_bid: [HandCoins, 'bg-freelance text-white'],
   bid_accepted: [CircleCheck, 'bg-freelance text-white'],
   bid_rejected: [CircleX, 'bg-cw-bg-alt text-cw-text-2'],
@@ -24,7 +26,7 @@ const TYPES = {
   team_accepted: [UserPlus, 'bg-team text-white'],
   team_removed: [UserMinus, 'bg-cw-bg-alt text-cw-text-2'],
   listing_completed: [CircleCheckBig, 'bg-freelance text-white'],
-  payment: [Wallet, 'bg-sun text-ink'],
+  post_alert: [Search, 'bg-exchange text-white'],
   announcement: [Megaphone, 'bg-sun text-ink'],
   admin_warning: [TriangleAlert, 'bg-red-700 text-white'],
   admin_unblock: [LockOpen, 'bg-freelance text-white'],

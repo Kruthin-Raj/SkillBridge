@@ -45,7 +45,9 @@ All modes share **one listings table, one public student profile, and one unifie
   - Students place competitive bids on paid freelance tasks.
   - **Anonymous Bidding**: Option to submit bids anonymously (`is_anonymous`), masking the student's name, avatar, and profile from competitors while remaining visible to the task owner.
   - **Bid Lifecycle Management**: Edit bid amounts/messages, withdraw pending bids, and automatic rejection of all competing pending bids once a winner is accepted.
-  - **Protected online payments (optional)**: Cashfree Easy Split holds the money for a task until the payer approves the work, with refunds, reports and staff decisions. Off until the keys are set, see [docs/CASHFREE.md](docs/CASHFREE.md).
+  - **Quick Picks** (`/quick`): small jobs needed within minutes. The first student to tap takes the task, without bids, and both agree on the details in a private chat.
+  - **Premium (optional, off by default)**: students can buy a boost, an urgent mark or a 30-day pass from the owner of the site through Cashfree. Money for tasks never goes through SkillBridge. See [docs/PREMIUM.md](docs/PREMIUM.md).
+  - **Phone notifications**: Web Push through a small service worker (`frontend/public/sw.js`). The server makes its own key pair and keeps it in the `server_keys` table, so there is nothing to configure.
   - **Direct Campus UPI Settlement**: In-app payment coordination card displaying UPI IDs and QR links for direct peer-to-peer settlement without middleman fees.
 
 - **In-App Messaging & Workspace Collaboration**:
