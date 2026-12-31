@@ -20,15 +20,14 @@ export default function CampusSettlementCard({
   isOwner,
   freelancer,
   onNotifyChat,
-  onStatus,
 }) {
   const toast = useToast();
   const amount = acceptedBid?.amount || listing.budget || 0;
   const isFreelancer = currentUser && freelancer && currentUser.id === freelancer.id;
   const isTaskCompleted = listing.status === 'completed';
 
-  // Local settlement state key per listing
-  const storageKey = `skillbridge_settlement_${listing.id}`;
+  // Local settlement state key per listing. A quick task can pass to another student, who starts fresh
+  const storageKey = `skillbridge_settlement_${listing.id}${listing.is_quick ? `_${listing.accepted_bid_id}` : ''}`;
 
   const [settlement, setSettlement] = useState(() => {
     try {
@@ -65,10 +64,6 @@ export default function CampusSettlementCard({
 
   // If the listing itself is completed, treat settlement as confirmed
   const isSettled = isTaskCompleted || settlement.status === 'confirmed';
-
-  useEffect(() => {
-    onStatus?.(isSettled ? 'confirmed' : settlement.status);
-  }, [isSettled, settlement.status, onStatus]);
 
   // Persist settlement changes to localStorage
   useEffect(() => {
@@ -392,7 +387,7 @@ export default function CampusSettlementCard({
       <div className="rounded-xl bg-cw-surface p-3 border border-cw-border flex items-center justify-between">
         <div>
           <span className="text-xs font-medium text-cw-text-3 uppercase tracking-wider">
-            Agreed Bid Amount
+            Agreed amount
           </span>
           <div className="text-2xl font-extrabold text-cw-text-1">{formatINR(amount)}</div>
         </div>
@@ -833,7 +828,7 @@ export default function CampusSettlementCard({
 
       {/* Helpful Tip */}
       <p className="text-xs text-cw-text-3 text-center border-t border-cw-border/40 pt-2">
-        Tip: You can also attach payment screenshots or QR images directly in the Workspace Chat below.
+        Tip: You can also attach payment screenshots or QR images directly in the chat.
       </p>
 
       {/* Dynamic & Custom UPI QR Modal */}

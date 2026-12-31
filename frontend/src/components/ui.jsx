@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, Repeat2, Star, Users, X } from 'lucide-react';
+import { Briefcase, Repeat2, Rocket, Star, Users, X, Zap } from 'lucide-react';
 import { initialsOf } from '../lib/format';
 
 /** Small building blocks shared by every page. */
@@ -20,13 +20,31 @@ export function ModeBadge({ mode }) {
   );
 }
 
+/** Marks a task that the first student to tap can take. */
+export function QuickBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-sun px-2 py-0.5 text-xs font-bold text-ink">
+      <Zap className="h-3 w-3" aria-hidden="true" /> Quick
+    </span>
+  );
+}
+
+/** Tells everybody that somebody paid for this place. */
+export function BoostBadge({ urgent = false }) {
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold ${urgent ? 'bg-red-700 text-white' : 'bg-ink text-white dark:bg-white dark:text-ink'}`}>
+      <Rocket className="h-3 w-3" aria-hidden="true" /> {urgent ? 'Urgent' : 'Boosted'}
+    </span>
+  );
+}
+
 const GOOD = 'bg-emerald-100 text-emerald-800';
 const BUSY = 'bg-sun-soft text-ink';
 const BAD = 'bg-red-100 text-red-800';
 const QUIET = 'bg-cw-bg-alt text-cw-text-2';
 const STATUS = {
-  open: GOOD, accepted: GOOD, completed: GOOD, approved: GOOD, resolved: GOOD, confirmed: GOOD,
-  in_progress: BUSY, pending: BUSY, review: BUSY,
+  open: GOOD, accepted: GOOD, completed: GOOD, approved: GOOD, resolved: GOOD, confirmed: GOOD, paid: GOOD,
+  in_progress: BUSY, pending: BUSY, review: BUSY, refunding: BUSY,
   rejected: BAD, declined: BAD, blocked: BAD, urgent: BAD, high: BAD,
 };
 

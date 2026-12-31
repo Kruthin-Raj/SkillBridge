@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ImagePlus, X } from 'lucide-react';
 import ListingCard from '../components/ListingCard';
 import ModeToggle from '../components/ModeToggle';
@@ -132,6 +132,7 @@ export default function CreateListing() {
           <div>
             <p className="label">What do you need?</p>
             <ModeToggle mode={mode} onChange={setMode} />
+            <p className="mt-3 text-sm text-cw-text-2">Need something small in the next minutes or hours? <Link to="/quick?ask=1" className="font-bold text-cw-accent underline">Post a quick task</Link></p>
           </div>
           <Field label="Title" hint={`${form.title.length} of 120 characters`}><input required minLength={5} maxLength={120} value={form.title} onChange={set('title')} placeholder={COPY[mode][0]} className="field" /></Field>
           <Field label="Description"><textarea required minLength={10} maxLength={2000} rows={5} value={form.description} onChange={set('description')} placeholder={COPY[mode][1]} className="field" /></Field>

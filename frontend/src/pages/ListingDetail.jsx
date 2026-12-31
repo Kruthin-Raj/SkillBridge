@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CircleCheckBig, EyeOff, Flag, Pencil, Repeat2, RotateCcw, Share2, Trash2, Users, Wallet } from 'lucide-react';
+import CampusSettlementCard from '../components/CampusSettlementCard';
 import ConfirmModal from '../components/ConfirmModal';
 import EditListingModal from '../components/EditListingModal';
 import ImageModal from '../components/ImageModal';
 import ParticipantCard from '../components/ParticipantCard';
+import Promote from '../components/Promote';
+import QuickPanel, { QuickPrice } from '../components/QuickPanel';
 import ReportModal from '../components/ReportModal';
 import SaveButton from '../components/SaveButton';
-import TaskPayment from '../components/TaskPayment';
 import TaskProgress from '../components/TaskProgress';
 import WorkspaceChat from '../components/WorkspaceChat';
 import WorkspaceReview from '../components/WorkspaceReview';
-import { Avatar, EmptyState, ErrorState, Field, ListSkeleton, ModeBadge, Stars, StatusBadge, Switch } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, Field, ListSkeleton, ModeBadge, QuickBadge, Stars, StatusBadge, Switch } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { triggerAppRefresh, useLiveRefresh } from '../hooks/useLiveRefresh';
 import { api } from '../lib/api';
-import { deadlineInfo, formatDate, formatINR, timeAgo } from '../lib/format';
+import { deadlineInfo, formatDate, formatDateTime, formatINR, timeAgo } from '../lib/format';
 
 /**
  * React page component for ListingDetail view.
@@ -213,6 +215,7 @@ export default function ListingDetail() {
 
   const isFreelance = listing.mode === 'freelance';
   const isTeam = listing.mode === 'team';
+  const isQuick = Boolean(listing.is_quick);
   const isExpired = listing.status === 'open' && Boolean(deadlineInfo(listing.deadline)?.ended);
   const canAct = Boolean(user) && !isOwner && listing.status === 'open' && !isExpired;
   
@@ -272,12 +275,12 @@ export default function ListingDetail() {
           )}
           <div className="p-5 sm:p-7">
             <div className="flex flex-wrap items-center gap-2">
-              <ModeBadge mode={listing.mode} />
-              <StatusBadge status={isExpired ? 'closed' : listing.status}>{isExpired ? 'Deadline passed' : undefined}</StatusBadge>
+              {isQuick ? <QuickBadge /> : <ModeBadge mode={listing.mode} />}
+              <StatusBadge status={isExpired ? 'closed' : listing.status}>{isExpired ? 'Deadline passed' : isQuick && working ? 'Picked' : undefined}</StatusBadge>
               <span className="text-sm text-cw-text-3">Posted {timeAgo(listing.created_at)}</span>
             </div>
             <h1 className="mt-3 break-words text-3xl font-extrabold sm:text-4xl">{listing.title}</h1>
-            <p className="mt-4 whitespace-pre-line break-words leading-relaxed">{listing.description}</p>
+            {listing.description && <p className="mt-4 whitespace-pre-line break-words leading-relaxed">{listing.description}</p>}
             {listing.tags?.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-1.5">
                 {listing.tags.map((tag) => <Link key={tag} to={`/browse?q=${encodeURIComponent(tag)}`} className="chip min-h-[1.75rem] hover:border-cw-line">{tag}</Link>)}
@@ -285,7 +288,8 @@ export default function ListingDetail() {
             )}
 
             <dl className="mt-6 grid gap-4 border-t border-cw-border pt-6 sm:grid-cols-2">
-              {isFreelance && <Fact icon={Wallet} label="Budget"><span className="font-display text-2xl">{formatINR(listing.budget)}</span></Fact>}
+              {isQuick && <Fact icon={Wallet} label="Price"><QuickPrice listing={listing} isOwner={isOwner} onAct={handleAction} /></Fact>}
+              {isFreelance && !isQuick && <Fact icon={Wallet} label="Budget"><span className="font-display text-2xl">{formatINR(listing.budget)}</span></Fact>}
               {listing.mode === 'exchange' && (
                 <>
                   <Fact icon={ArrowRight} label="They can teach">{listing.skill_offered}</Fact>
@@ -320,18 +324,18 @@ export default function ListingDetail() {
                 </Fact>
               )}
               {deadline && (
-                <Fact icon={CalendarDays} label="Deadline">
-                  {formatDate(listing.deadline)}
-                  {listing.status !== 'completed' && <span className={`block text-sm font-semibold ${deadline.urgent || deadline.ended ? 'text-red-700' : 'text-cw-text-3'}`}>{deadline.label}</span>}
+                <Fact icon={CalendarDays} label={isQuick ? 'Needed by' : 'Deadline'}>
+                  {isQuick ? formatDateTime(listing.deadline) : formatDate(listing.deadline)}
+                  {listing.status !== 'completed' && !(isQuick && deadline.ended) && <span className={`block text-sm font-semibold ${deadline.urgent || deadline.ended ? 'text-red-700' : 'text-cw-text-3'}`}>{deadline.label}</span>}
                 </Fact>
               )}
             </dl>
 
             <div className="mt-6 flex flex-wrap gap-2 border-t border-cw-border pt-5">
-              {!isOwner && <SaveButton listingId={listing.id} withLabel />}
+              {!isOwner && !isQuick && <SaveButton listingId={listing.id} withLabel />}
               <button type="button" onClick={share} className="btn-ghost"><Share2 className="h-4 w-4" /> Share</button>
-              {isOwner && listing.status === 'open' && <button type="button" onClick={() => setIsEditing(true)} className="btn-ghost"><Pencil className="h-4 w-4" /> Edit</button>}
-              {isOwner && <Link to={`/new?from=${listing.id}`} className="btn-ghost"><RotateCcw className="h-4 w-4" /> Post again</Link>}
+              {isOwner && !isQuick && listing.status === 'open' && <button type="button" onClick={() => setIsEditing(true)} className="btn-ghost"><Pencil className="h-4 w-4" /> Edit</button>}
+              {isOwner && <Link to={`/${isQuick ? 'quick' : 'new'}?from=${listing.id}`} className="btn-ghost"><RotateCcw className="h-4 w-4" /> Post again</Link>}
               {isOwner && <button type="button" onClick={() => setShowDeleteConfirm(true)} className="btn-ghost text-red-700"><Trash2 className="h-4 w-4" /> Delete</button>}
               {user && !isOwner && <button type="button" onClick={() => setIsReportModalOpen(true)} className="btn-ghost text-red-700"><Flag className="h-4 w-4" /> Report</button>}
             </div>
@@ -340,7 +344,7 @@ export default function ListingDetail() {
 
         {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>}
 
-        {user && isParticipant && working && (
+        {user && isParticipant && working && !isQuick && (
           <TaskProgress listingId={listing.id} currentStatus={listing.worker_status} onUpdate={(updated) => setListing({ ...listing, worker_status: updated.worker_status })} />
         )}
 
@@ -405,7 +409,7 @@ export default function ListingDetail() {
           <EmptyState icon={CircleCheckBig} title="This post is finished">Its bids and messages are private.</EmptyState>
         )}
 
-        {user && isFreelance && (listing.status === 'open' || isOwner || isParticipant) && (
+        {user && isFreelance && !isQuick && (listing.status === 'open' || isOwner || isParticipant) && (
           <section className="card">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-bold">Bids ({bids.length})</h2>
@@ -481,7 +485,7 @@ export default function ListingDetail() {
           </section>
         )}
 
-        {canAct && isFreelance && (
+        {canAct && isFreelance && !isQuick && (
           <section id="bid" className="card scroll-mt-24">
             <h2 className="mb-4 text-xl font-bold">Place a bid</h2>
             <BidForm values={form} onChange={setForm} onSubmit={submitBid} submitText="Place bid" />
@@ -541,7 +545,7 @@ export default function ListingDetail() {
           </div>
         )}
 
-        {canAct && isFreelance && !bids.some((b) => user.id === (b.bidder?.id ?? b.bidder_id)) && <a href="#bid" className="btn-primary flex h-12 text-base">Place a bid</a>}
+        {canAct && isFreelance && !isQuick && !bids.some((b) => user.id === (b.bidder?.id ?? b.bidder_id)) && <a href="#bid" className="btn-primary flex h-12 text-base">Place a bid</a>}
 
         {user && listing.mode === 'exchange' && !isOwner && listing.status === 'open' && (
           <div className="card">
@@ -560,8 +564,12 @@ export default function ListingDetail() {
           </div>
         )}
 
+        {isQuick && user && <QuickPanel listing={listing} isOwner={isOwner} isParticipant={isParticipant} isExpired={isExpired} onAct={handleAction} onReload={load} />}
+        {isOwner && listing.status === 'open' && !isExpired && <Promote listing={listing} onChanged={load} />}
+        {isQuick && isParticipant && working && <WorkspaceChat key={`chat-${listing.accepted_bid_id}`} listingId={listing.id} />}
+
         {isFreelance && isParticipant && (working || finished) && (
-          <TaskPayment onChanged={load} listing={listing} acceptedBid={acceptedBid} currentUser={user} isOwner={isOwner} freelancer={freelancerUser} onNotifyChat={(msg) => api.messages.send(listing.id, msg).catch(() => {})} />
+          <CampusSettlementCard key={isQuick ? `pay-${listing.accepted_bid_id}` : `pay-${listing.id}`} listing={listing} acceptedBid={acceptedBid} currentUser={user} isOwner={isOwner} freelancer={freelancerUser} onNotifyChat={(msg) => api.messages.send(listing.id, msg).catch(() => {})} />
         )}
 
         {working || finished ? (
@@ -585,7 +593,7 @@ export default function ListingDetail() {
           )
         )}
 
-        {user && isParticipant && working && <WorkspaceChat listingId={listing.id} />}
+        {user && isParticipant && working && !isQuick && <WorkspaceChat listingId={listing.id} />}
       </aside>
 
       {isReportModalOpen && <ReportModal reportedUser={listing.owner || { id: listing.owner_id, full_name: 'Listing owner' }} listingId={listing.id} onClose={() => setIsReportModalOpen(false)} />}

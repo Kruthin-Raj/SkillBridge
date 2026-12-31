@@ -50,21 +50,16 @@ export const env = {
     serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   },
 
-  // Online payments stay off until both keys are set
+  // Used only for Premium. Off unless it is switched on and both keys are set
   cashfree: {
     appId: process.env.CASHFREE_APP_ID || '',
     secretKey: process.env.CASHFREE_SECRET_KEY || '',
     mode: process.env.CASHFREE_MODE === 'production' ? 'production' : 'sandbox',
-    /** Added to the price and shown to the payer first. It stays in the owner's Cashfree account. */
-    feePercent: Math.min(Math.max(Number(process.env.PAYMENT_FEE_PERCENT) || 0, 0), 10),
-    /** The longest Cashfree may hold a payment, which is also how long a dispute can last. */
-    maxHoldDays: Math.min(Math.max(Number(process.env.PAYMENT_MAX_HOLD_DAYS) || 30, 10), 45),
-    vendorCategory: process.env.CASHFREE_VENDOR_CATEGORY || 'Miscellaneous',
   },
 };
 
 export const isDev = env.nodeEnv !== 'production';
-export const isCashfreeConfigured = Boolean(env.cashfree.appId && env.cashfree.secretKey);
+export const isPremiumSwitchedOn = toBool(process.env.PREMIUM_ENABLED) && Boolean(env.cashfree.appId && env.cashfree.secretKey);
 export const isSupabaseConfigured = Boolean(env.supabase.url && env.supabase.serviceKey);
 
 /**

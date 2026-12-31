@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Search, SearchX, SlidersHorizontal } from 'lucide-react';
+import { Plus, Search, SearchX, SlidersHorizontal, Zap } from 'lucide-react';
 import ExampleNote from '../components/ExampleNote';
 import ListingCard, { ListingGrid, ListingGridSkeleton } from '../components/ListingCard';
 import ModeToggle from '../components/ModeToggle';
@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePosts } from '../hooks/usePosts';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
+import { isBoosted } from '../lib/format';
 import { scoreFuzzyMatch } from '../utils/fuzzySearch';
 
 const SORTS = {
@@ -58,6 +59,8 @@ export default function Browse() {
           (!before || (l.deadline && new Date(l.deadline).getTime() <= before))
       )
       .sort(SORTS[sort][1]);
+    // Unless another order was chosen, boosted posts come first
+    if (!params.get('sort')) matches.sort((a, b) => isBoosted(b) - isBoosted(a));
     if (!q.trim()) return matches;
     const text = (l) => [l.title, l.description, ...(l.tags ?? []), l.skill_offered, l.skill_wanted, l.owner?.full_name].filter(Boolean).join(' ');
     const scored = matches.map((l) => [l, scoreFuzzyMatch(q, text(l))]).filter(([, score]) => score >= 0.55);
@@ -72,7 +75,12 @@ export default function Browse() {
     <div>
       <PageHeading
         title="Browse posts"
-        action={<Link to={user ? '/new' : '/login'} className="btn-primary"><Plus className="h-4 w-4" /> Create a post</Link>}
+        action={(
+          <div className="flex flex-wrap gap-2">
+            <Link to="/quick" className="btn-sun"><Zap className="h-4 w-4" /> Quick Picks</Link>
+            <Link to={user ? '/new' : '/login'} className="btn-primary"><Plus className="h-4 w-4" /> Create a post</Link>
+          </div>
+        )}
       >
         {college ? `Paid tasks, skill swaps and teams from ${[college.name, college.campus].filter(Boolean).join(', ')}.` : 'Paid tasks, skill swaps and teams from verified students.'}
       </PageHeading>

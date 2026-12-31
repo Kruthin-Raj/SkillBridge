@@ -43,13 +43,14 @@ const PrivacyPolicy = page(() => import('./pages/PrivacyPolicy'));
 const Profile = page(() => import('./pages/Profile'));
 const ProfileSetup = page(() => import('./pages/ProfileSetup'));
 const PublicProfile = page(() => import('./pages/PublicProfile'));
+const QuickPicks = page(() => import('./pages/QuickPicks'));
 const Register = page(() => import('./pages/Register'));
 const Saved = page(() => import('./pages/Saved'));
 const SearchUsers = page(() => import('./pages/SearchUsers'));
 const Support = page(() => import('./pages/Support'));
 
 const TITLES = [
-  ['/admin-kkr', 'Admin'], ['/examples', 'Example post'], ['/browse', 'Browse'], ['/listings', 'Post'], ['/new', 'New post'], ['/dashboard', 'Dashboard'],
+  ['/admin-kkr', 'Admin'], ['/examples', 'Example post'], ['/browse', 'Browse'], ['/quick', 'Quick Picks'], ['/listings', 'Post'], ['/new', 'New post'], ['/dashboard', 'Dashboard'],
   ['/exchanges', 'Matches'], ['/saved', 'Saved posts'], ['/earnings', 'Earnings'], ['/notifications', 'Notifications'],
   ['/profile', 'Settings'], ['/users', 'Student profile'], ['/search', 'Search'], ['/support', 'Help & support'],
   ['/login', 'Sign in'], ['/register', 'Join'], ['/forgot-password', 'Reset password'], ['/about', 'About'],
@@ -133,6 +134,7 @@ export default function App() {
         <Route path="/users/:id" element={member(<PublicProfile />)} />
         <Route path="/search" element={<SearchUsers />} />
         <Route path="/profile/setup" element={member(<ProfileSetup />)} />
+        <Route path="/quick" element={member(<QuickPicks />)} />
         <Route path="/new" element={member(<CreateListing />)} />
         <Route path="/exchanges" element={member(<Exchanges />)} />
         <Route path="/dashboard" element={member(<Dashboard />)} />

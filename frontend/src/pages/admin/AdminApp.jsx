@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ArrowLeft, Building2, FileText, Flag, GraduationCap, History, LayoutDashboard, LifeBuoy, Megaphone, Menu, Moon, ShieldCheck, Sun, Wallet, X } from 'lucide-react';
+import { ArrowLeft, Building2, FileText, Flag, GraduationCap, History, LayoutDashboard, LifeBuoy, Megaphone, Menu, Moon, ShieldCheck, Sun, Rocket, X } from 'lucide-react';
 import Logo from '../../components/Logo';
 import { Avatar, EmptyState } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
@@ -17,7 +17,7 @@ import { Activity, Staff } from './Team';
 const SECTIONS = [
   { path: 'students', need: 'users', label: 'Students', icon: GraduationCap, page: Students },
   { path: 'posts', need: 'listings', label: 'Posts', icon: FileText, page: Posts },
-  { path: 'payments', need: 'payments', label: 'Payments', icon: Wallet, page: Payments },
+  { path: 'payments', need: 'payments', label: 'Premium', icon: Rocket, page: Payments },
   { path: 'reports', need: 'reports', label: 'Reports', icon: Flag, page: Reports },
   { path: 'support', need: 'support', label: 'Support', icon: LifeBuoy, page: SupportDesk },
   { path: 'announcements', need: 'announcements', label: 'Announcements', icon: Megaphone, page: Announcements },

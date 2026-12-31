@@ -4,11 +4,11 @@ import { ArrowLeft, ChevronDown, ImagePlus, LifeBuoy, MessageSquareText, Plus, X
 import TicketChat from '../components/TicketChat';
 import { EmptyState, ErrorState, Field, ListSkeleton, PageHeading, StatusBadge, Tabs } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { usePaymentConfig } from '../hooks/usePaymentConfig';
+import { usePremiumConfig } from '../hooks/usePremiumConfig';
 import { useToast } from '../context/ToastContext';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { api } from '../lib/api';
-import { timeAgo } from '../lib/format';
+import { formatINR, timeAgo } from '../lib/format';
 import { compressImage } from '../utils/imageCompressor';
 
 /**
@@ -27,6 +27,8 @@ const CATEGORIES = [
   ['other', 'Something else'],
 ];
 const FAQS = [
+  ['Does SkillBridge take a fee?', 'No. You agree on a price and pay each other directly by UPI or in cash. SkillBridge never holds your money.'],
+  ['How do I get notifications on my phone?', 'Open Settings, Notifications and tap “Turn on”. On an iPhone, first add SkillBridge to your Home Screen from Safari.'],
   ['Why do I need a college email address?', 'It keeps SkillBridge for students only. Everyone you meet here has confirmed an address from a college on our list.'],
   ['How does a skill swap work?', 'Create a swap with a skill you can teach and one you want to learn. When someone’s proposal is accepted, a private chat opens so you can agree on times.'],
   ['What if someone does not deliver, or tries to cheat me?', 'Report them from their profile or the task page, or send us a ticket with screenshots. We can look at the task, warn the student or block the account.'],
@@ -37,15 +39,7 @@ const FAQS = [
   ['How do I post the same task again?', 'Open the old post, or find it under My posts on your dashboard, and choose Post again. The form is filled in for you.'],
 ];
 
-const DIRECT_FAQS = [
-  ['Does SkillBridge take a fee?', 'No. You agree on a price and pay each other directly by UPI or in cash. SkillBridge never holds your money.'],
-];
-const onlineFaqs = (fee) => [
-  ['Does SkillBridge take a fee?', `The student who does the work gets the full price. ${fee ? `Paying online adds ${fee}%, shown before you pay.` : 'Paying online costs nothing extra.'} Paying each other directly is free.`],
-  ['Is it safe to pay online?', 'Cashfree, a licensed payment company, holds the money until you approve the work. If something is wrong, choose “Report a problem” on the task before the date shown there, and our team decides. SkillBridge itself never holds your money.'],
-  ['When do I get my money?', 'After the payer approves your work, usually on the next working day. If they do nothing, you are paid on the date shown on the task.'],
-  ['Why do you ask for my PAN?', 'Indian rules require it before a payment company may pay you. It goes straight to Cashfree and SkillBridge does not store it.'],
-];
+const passFaq = ({ pass }) => ['What is the Premium pass?', `Extras for ${formatINR(pass.price)} per ${pass.days} days, such as free boosts and word alerts. It ends by itself. Everything you need to post, bid and chat stays free.`];
 
 function NewTicket({ onCreated }) {
   const toast = useToast();
@@ -178,8 +172,8 @@ function MyTickets({ openId, setOpenId, onNew }) {
 
 export default function Support() {
   const { user } = useAuth();
-  const payments = usePaymentConfig();
-  const faqs = [...(payments.enabled ? onlineFaqs(payments.fee_percent) : DIRECT_FAQS), ...FAQS];
+  const premium = usePremiumConfig();
+  const faqs = premium.enabled ? [...FAQS, passFaq(premium.products)] : FAQS;
   const [params, setParams] = useSearchParams();
   const [openId, setOpenId] = useState(null);
   const tab = ['new', 'tickets'].includes(params.get('tab')) ? params.get('tab') : 'answers';

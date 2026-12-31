@@ -1,3 +1,4 @@
+import { Zap } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { CATEGORIES } from '../lib/categories';
 import { MODES } from './ui';
@@ -16,6 +17,7 @@ export default function ExploreStrip() {
   return (
     <nav aria-label="Explore" className={`border-b border-cw-border bg-cw-surface ${pathname === '/' ? '' : 'hidden lg:block'}`}>
       <div className="mx-auto flex max-w-7xl items-center overflow-x-auto px-1.5 [scrollbar-width:none] sm:px-3.5">
+        <Link to="/quick" className={`${link} font-bold`}><Zap className="h-4 w-4 fill-sun" aria-hidden="true" /> Quick Picks</Link>
         {TYPES.map(([mode, label, tone]) => {
           const Icon = MODES[mode].icon;
           return (

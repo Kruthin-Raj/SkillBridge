@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, tokenStore } from '../lib/api';
+import { disconnectPush, keepPushOn } from '../lib/push';
 
 /**
  * React context provider for AuthContext.
@@ -31,6 +32,8 @@ export function AuthProvider({ children }) {
     return me.user;
   }, []);
   const signOut = useCallback(() => {
+    // The next person at this device must not see this student's messages
+    disconnectPush().catch(() => {});
     tokenStore.clear();
     setUser(null);
     setStaff(NO_STAFF);
@@ -59,6 +62,11 @@ export function AuthProvider({ children }) {
       .catch(() => tokenStore.clear())
       .finally(() => setLoading(false));
   }, [loadMe]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) keepPushOn(userId).catch(() => {});
+  }, [userId]);
 
   useEffect(() => {
     window.addEventListener('unauthorized', signOut);

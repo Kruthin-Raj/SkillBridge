@@ -6,6 +6,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { withOwners } from '../../utils/listingCards.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { assertCanJoin, collegeFilter } from '../../utils/campus.js';
+import { notifyUsers } from '../../services/pushService.js';
 
 /**
  * Express API routes for exchanges module.
@@ -200,6 +201,7 @@ router.post(
       message,
       status: 'pending',
     });
+    await notifyUsers([listing.owner_id], { type: 'exchange_proposal', title: `${req.user.full_name || 'A student'} wants to swap skills`, body: listing.title, url: '/exchanges' });
     res.status(201).json({ exchange: normalizeExchange(exchange) });
   })
 );
@@ -271,6 +273,7 @@ router.post(
 
     const updated = await db.update(TABLES.exchanges, { id: exchange.id }, { status: 'accepted' });
     await db.update(TABLES.listings, { id: exchange.listing_id }, { status: 'in_progress' });
+    await notifyUsers([exchange.proposer_id], { type: 'exchange_proposal', title: 'Your swap was accepted', body: 'Agree on times in the chat.', url: `/listings/${exchange.listing_id}` });
     res.json({ exchange: normalizeExchange(updated) });
   })
 );

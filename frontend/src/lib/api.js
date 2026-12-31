@@ -142,6 +142,14 @@ export const api = {
     delete: (id) => request(`/api/listings/${id}`, { method: 'DELETE' }),
   },
 
+  quick: {
+    list: () => request('/api/listings/quick'),
+    create: (task) => request('/api/listings/quick', { method: 'POST', body: task }),
+    pick: (id) => request(`/api/listings/${id}/pick`, { method: 'POST' }),
+    drop: (id) => request(`/api/listings/${id}/drop`, { method: 'POST' }),
+    setPrice: (id, amount) => request(`/api/listings/${id}/price`, { method: 'PATCH', body: { amount } }),
+  },
+
   messages: {
     get: (listingId) => request(`/api/messages/${listingId}`),
     send: (listingId, content) => request(`/api/messages/${listingId}`, { method: 'POST', body: { content } }),
@@ -191,15 +199,17 @@ export const api = {
     remove: (id) => request(`/api/announcements/${id}`, { method: 'DELETE' }),
   },
 
+  push: {
+    key: () => request('/api/push/key'),
+    save: (body) => request('/api/push/devices', { method: 'POST', body }),
+  },
+
   payments: {
     config: () => request('/api/payments/config', { auth: false }),
-    payoutAccount: () => request('/api/payments/payout-account'),
-    savePayoutAccount: (details) => request('/api/payments/payout-account', { method: 'PUT', body: details }),
-    forListing: (id) => request(`/api/payments/listings/${id}`),
-    order: (id, phone) => request(`/api/payments/listings/${id}/order`, { method: 'POST', body: { phone } }),
-    release: (id) => request(`/api/payments/${id}/release`, { method: 'POST' }),
-    refund: (id) => request(`/api/payments/${id}/refund`, { method: 'POST' }),
-    dispute: (id, reason) => request(`/api/payments/${id}/dispute`, { method: 'POST', body: { reason } }),
+    mine: () => request('/api/payments/mine'),
+    order: (body) => request('/api/payments/orders', { method: 'POST', body }),
+    check: (id) => request(`/api/payments/orders/${id}`),
+    useCredit: (body) => request('/api/payments/credit', { method: 'POST', body }),
     all: () => request('/api/payments/admin/all'),
     decide: (id, decision) => request(`/api/payments/admin/${id}/decide`, { method: 'POST', body: { decision } }),
   },

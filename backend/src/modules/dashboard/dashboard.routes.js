@@ -3,6 +3,7 @@ import { db, TABLES } from '../../db/index.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { getAcceptedParticipantIds } from '../../utils/listingParticipants.js';
+import { currentChat } from '../../utils/quickPicks.js';
 
 /**
  * Express API routes for dashboard module.
@@ -211,7 +212,7 @@ router.get(
     const rawConversations = await Promise.all(
       Array.from(conversationCandidatesMap.values()).map(async (listing) => {
         const isOwner = listing.owner_id === userId;
-        const [messages, acceptedIds] = await Promise.all([
+        const [history, acceptedIds] = await Promise.all([
           db.findMany(
             TABLES.messages,
             { listing_id: listing.id },
@@ -219,6 +220,7 @@ router.get(
           ),
           getAcceptedParticipantIds(listing),
         ]);
+        const messages = await currentChat(listing, history);
 
         // Only include owned listings in Messages once a participant is accepted or messages exist
         if (isOwner && acceptedIds.size === 0 && messages.length === 0) {

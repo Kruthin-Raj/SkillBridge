@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, CircleCheckBig, Clock, FileText, Gavel, Hammer, HandCoins, LayoutDashboard, MessageSquareText, Plus, RotateCcw, Wallet,
 } from 'lucide-react';
 import WorkspaceChat from '../components/WorkspaceChat';
-import { Avatar, EmptyState, ErrorState, ListSkeleton, ModeBadge, PageHeading, StatCard, StatusBadge, Tabs } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, ListSkeleton, ModeBadge, PageHeading, QuickBadge, StatCard, StatusBadge, Tabs } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { api } from '../lib/api';
@@ -17,7 +17,7 @@ function Row({ to, listing, status, detail, amount, action = 'Open', extra }) {
     <li className="card card-link relative flex flex-wrap items-center gap-x-4 gap-y-3 !p-4">
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-2">
-          {listing && <ModeBadge mode={listing.mode} />}
+          {listing && (listing.is_quick ? <QuickBadge /> : <ModeBadge mode={listing.mode} />)}
           <StatusBadge status={status} />
         </div>
         <h3 className="mt-1.5 truncate font-bold">
@@ -46,7 +46,7 @@ function attentionItems({ posted, active_work: work, payment_pending: payments }
     text: p.role_in_task === 'owner' ? `Pay ${formatINR(p.amount)} once “${p.title}” is done` : `Collect ${formatINR(p.amount)} for “${p.title}”`,
   }));
   posted
-    .filter((l) => l.status === 'open' && l.bids_count > 0)
+    .filter((l) => l.status === 'open' && l.bids_count > 0 && !l.is_quick)
     .forEach((l) => items.push({ key: `bids-${l.id}`, icon: Gavel, to: link(l), text: `Choose from ${l.bids_count} ${l.bids_count === 1 ? 'bid' : 'bids'} on “${l.title}”` }));
   work
     .filter((l) => deadlineInfo(l.deadline)?.urgent)
@@ -207,9 +207,9 @@ export default function Dashboard() {
                   listing={l}
                   status={l.status}
                   amount={l.budget}
-                  detail={[`Posted ${formatDate(l.created_at)}`, l.mode === 'freelance' && `${l.bids_count ?? 0} ${l.bids_count === 1 ? 'bid' : 'bids'}`].filter(Boolean).join(' · ')}
+                  detail={[`Posted ${formatDate(l.created_at)}`, l.is_quick ? 'Quick task' : l.mode === 'freelance' && `${l.bids_count ?? 0} ${l.bids_count === 1 ? 'bid' : 'bids'}`].filter(Boolean).join(' · ')}
                   extra={l.status !== 'open' && l.status !== 'in_progress' && (
-                    <Link to={`/new?from=${l.id}`} className="btn-ghost relative z-10"><RotateCcw className="h-4 w-4" /> Post again</Link>
+                    <Link to={`/${l.is_quick ? 'quick' : 'new'}?from=${l.id}`} className="btn-ghost relative z-10"><RotateCcw className="h-4 w-4" /> Post again</Link>
                   )}
                 />
               ))}

@@ -463,53 +463,77 @@ alter table public.otp_codes        enable row level security;
 alter table public.college_requests enable row level security;
 
 -- ---------------------------------------------------------------------------
--- Online payments through Cashfree
--- No PAN, ID or bank number is stored here: those go straight to Cashfree.
+-- Quick Picks: small, urgent tasks that the first student to tap takes, without bids.
+-- They are ordinary paid tasks with a mark, so chat, payment and reviews work the same.
 -- ---------------------------------------------------------------------------
-create table if not exists public.payout_accounts (
-  user_id     uuid primary key references public.users (id) on delete cascade,
-  vendor_id   text        not null unique,
-  status      text        not null default '',
-  destination text        not null default '',
+alter table public.listings add column if not exists is_quick boolean not null default false;
+create index if not exists listings_quick_idx on public.listings (college_id, status, deadline) where is_quick;
+
+-- ---------------------------------------------------------------------------
+-- Premium: boosted posts, urgent quick tasks and the 30-day pass
+-- ---------------------------------------------------------------------------
+alter table public.listings add column if not exists boosted_until timestamptz;
+create index if not exists listings_boosted_idx on public.listings (college_id, boosted_until desc) where boosted_until is not null;
+alter table public.users add column if not exists premium_until timestamptz;
+alter table public.user_profiles add column if not exists cover text not null default '';
+alter table public.user_profiles add column if not exists alert_words text[] not null default '{}';
+
+create table if not exists public.purchases (
+  id          uuid primary key default gen_random_uuid(),
+  -- Records of money stay after an account or a post is deleted
+  user_id     uuid references public.users(id)    on delete set null,
+  listing_id  uuid references public.listings(id) on delete set null,
+  product     text not null check (product in ('boost', 'urgent', 'pass')),
+  -- 0 when it was part of a pass
+  amount      integer not null check (amount >= 0),
+  title       text not null default '',
+  order_id    text unique,
+  status      text not null default 'created'
+                check (status in ('created', 'expired', 'paid', 'refunding', 'refunded')),
+  applied     boolean not null default false,
+  note        text not null default '',
+  paid_at     timestamptz,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+create index if not exists purchases_user_idx    on public.purchases (user_id, created_at desc);
+create index if not exists purchases_listing_idx on public.purchases (listing_id);
 
--- A payment outlives its post and its students, because it is a money record
-create table if not exists public.payments (
-  id             uuid primary key default gen_random_uuid(),
-  listing_id     uuid references public.listings (id) on delete set null,
-  listing_title  text          not null default '',
-  bid_id         uuid,
-  payer_id       uuid references public.users (id) on delete set null,
-  payee_id       uuid references public.users (id) on delete set null,
-  vendor_id      text          not null,
-  order_id       text          not null unique,
-  amount         numeric(10,2) not null check (amount > 0),
-  fee            numeric(10,2) not null default 0,
-  total          numeric(10,2) not null,
-  status         text          not null default 'created' check (status in
-    ('created', 'expired', 'held', 'disputed', 'releasing', 'released', 'refunding', 'refunded')),
-  status_at      timestamptz   not null default now(),
-  paid_at        timestamptz,
-  hold_until     timestamptz,
-  hold_confirmed boolean       not null default false,
-  refund_attempt integer       not null default 1,
-  dispute_reason text          not null default '',
-  disputed_by    uuid,
-  note           text          not null default '',
-  created_at     timestamptz   not null default now(),
-  updated_at     timestamptz   not null default now()
+-- One row per visitor, so the table cannot grow with every visit
+create table if not exists public.profile_views (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.users(id) on delete cascade,
+  viewer_id  uuid not null references public.users(id) on delete cascade,
+  seen_at    timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (user_id, viewer_id)
 );
 
-create index if not exists payments_listing_idx on public.payments (listing_id);
-create index if not exists payments_payer_idx   on public.payments (payer_id);
-create index if not exists payments_payee_idx   on public.payments (payee_id);
+-- ---------------------------------------------------------------------------
+-- Phone notifications: one row per browser that said yes
+-- ---------------------------------------------------------------------------
+create table if not exists public.push_devices (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.users(id) on delete cascade,
+  college_id uuid references public.colleges(id) on delete set null,
+  endpoint   text not null unique,
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_devices_user_idx    on public.push_devices (user_id);
+create index if not exists push_devices_college_idx on public.push_devices (college_id);
 
--- A task can only be paid once, even if two payments arrive at the same moment
-create unique index if not exists payments_one_live_idx on public.payments (listing_id)
-  where status in ('held', 'disputed', 'releasing', 'released');
+-- The key pair the site signs notifications with. The server makes it by itself.
+create table if not exists public.server_keys (
+  name       text primary key,
+  value      jsonb not null,
+  created_at timestamptz not null default now()
+);
 
--- No policies on purpose: only the server, with its service key, may read these
-alter table public.payout_accounts enable row level security;
-alter table public.payments        enable row level security;
+-- Only the server may read these
+alter table public.purchases     enable row level security;
+alter table public.profile_views enable row level security;
+alter table public.push_devices  enable row level security;
+alter table public.server_keys   enable row level security;

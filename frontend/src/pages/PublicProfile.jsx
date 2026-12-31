@@ -8,6 +8,7 @@ import { Avatar, EmptyState, ErrorState, ListSkeleton, Stars, Tabs } from '../co
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { coverClass } from '../lib/covers';
 import { formatDate } from '../lib/format';
 
 /**
@@ -74,7 +75,7 @@ export default function PublicProfile() {
   return (
     <div className="space-y-6">
       <section className="card overflow-hidden !p-0">
-        <div className="halftone h-28 bg-freelance sm:h-36" />
+        <div className={`halftone h-28 sm:h-36 ${coverClass(profile.cover)}`} />
         <div className="px-5 pb-6 sm:px-8">
           <div className="-mt-14 flex flex-wrap items-end justify-between gap-4">
             <Avatar user={profile} size="xl" className="border-4 border-cw-surface" />

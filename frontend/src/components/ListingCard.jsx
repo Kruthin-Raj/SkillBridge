@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, Star } from 'lucide-react';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { postPath } from '../lib/demoPosts';
-import { deadlineInfo, formatINR, timeAgo } from '../lib/format';
+import { deadlineInfo, formatINR, isBoosted, timeAgo } from '../lib/format';
 import SaveButton from './SaveButton';
-import { Avatar, MODES, ModeBadge, Skeleton, StatusBadge } from './ui';
+import { Avatar, BoostBadge, MODES, ModeBadge, QuickBadge, Skeleton, StatusBadge } from './ui';
 
 function Headline({ listing }) {
   if (listing.mode === 'freelance') {
@@ -43,7 +43,8 @@ export default function ListingCard({ listing, note = listing.demo ? 'Example' :
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <ModeBadge mode={listing.mode} />
+            {listing.is_quick ? <QuickBadge /> : <ModeBadge mode={listing.mode} />}
+            {listing.status === 'open' && isBoosted(listing) && <BoostBadge urgent={listing.is_quick} />}
             {listing.status !== 'open' && <StatusBadge status={listing.status} />}
             {note && <span className="rounded-md bg-sun px-2 py-0.5 text-xs font-bold text-ink">{note}</span>}
           </div>

@@ -2,10 +2,12 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BadgeCheck, Briefcase, HandCoins, MessageSquareText, Plus, Repeat2, Sparkles, Star, Users } from 'lucide-react';
 import ListingCard, { ListingGrid, ListingGridSkeleton } from '../components/ListingCard';
-import { EmptyState, ErrorState, ModeBadge } from '../components/ui';
+import { EmptyState, ErrorState, ModeBadge, QuickBadge } from '../components/ui';
 import ExampleNote from '../components/ExampleNote';
 import { useAuth } from '../context/AuthContext';
 import { usePosts } from '../hooks/usePosts';
+import { useQuickTasks } from '../hooks/useQuickTasks';
+import QuickCard from '../components/QuickCard';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { postPath } from '../lib/demoPosts';
 import { formatINR } from '../lib/format';
@@ -27,12 +29,27 @@ function HeroPost({ listing }) {
   return (
     <Link to={postPath(listing)} className="block rounded-xl border-2 border-ink bg-white p-4 text-ink transition hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#0d1614]">
       <div className="flex items-center justify-between gap-2">
-        <ModeBadge mode={listing.mode} />
+        {listing.is_quick ? <QuickBadge /> : <ModeBadge mode={listing.mode} />}
         {listing.budget && <span className="font-display text-lg font-extrabold">{formatINR(listing.budget)}</span>}
       </div>
       <p className="mt-2 truncate font-bold">{listing.title}</p>
       <p className="truncate text-sm text-ink/70">{listing.demo ? 'Example' : listing.owner?.full_name || 'Student'}</p>
     </Link>
+  );
+}
+
+/** What classmates need in the next minutes. Shown only while somebody needs something. */
+function NeededNow() {
+  const { tasks, load } = useQuickTasks(20000);
+  if (!tasks?.length) return null;
+  return (
+    <section className="pt-12">
+      <div className="mb-5 flex items-end justify-between gap-4">
+        <h2 className="text-2xl font-extrabold sm:text-3xl">Needed right now</h2>
+        <Link to="/quick" className="shrink-0 py-2 text-sm font-bold text-cw-accent underline">All quick tasks</Link>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{tasks.slice(0, 3).map((l) => <QuickCard key={l.id} listing={l} onChanged={load} />)}</div>
+    </section>
   );
 }
 
@@ -81,6 +98,7 @@ export default function Home() {
       </section>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        {user && <NeededNow />}
         <section className="pt-12">
           <h2 className="text-2xl font-extrabold sm:text-3xl">Browse by category</h2>
           <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

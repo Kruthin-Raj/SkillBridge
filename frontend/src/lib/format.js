@@ -17,14 +17,19 @@ export function timeAgo(value) {
   return days < 30 ? `${days}d ago` : formatDate(value);
 }
 
-/** "Due today", "3 days left"… `urgent` marks the last two days. */
+/** "12 min left", "5 h left", "3 days left"… `urgent` marks the last two days. */
 export function deadlineInfo(value) {
   if (!value) return null;
   const ms = new Date(value).getTime() - Date.now();
-  if (ms <= 0) return { label: `Ended ${formatDate(value, false)}`, urgent: false, ended: true };
+  if (ms <= 0) return { label: `Ended ${formatDate(value, false)}`, urgent: false, ended: true, minutes: 0 };
+  const minutes = Math.ceil(ms / 60000);
   const days = Math.ceil(ms / 86400000);
-  return { label: days <= 1 ? 'Due within a day' : `${days} days left`, urgent: days <= 2, ended: false };
+  const label = minutes < 60 ? `${minutes} min left` : days <= 1 ? `${Math.round(minutes / 60)} h left` : `${days} days left`;
+  return { label, urgent: days <= 2, ended: false, minutes };
 }
+
+/** True while a post is promoted. */
+export const isBoosted = (listing) => Boolean(listing?.boosted_until) && new Date(listing.boosted_until) > new Date();
 
 export const initialsOf = (name) =>
   (name || '?').trim().split(/\s+/).map((w) => w[0]).join('').toUpperCase().slice(0, 2);
