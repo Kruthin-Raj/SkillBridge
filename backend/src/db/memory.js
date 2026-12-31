@@ -32,6 +32,10 @@ const compare = (a, b, key, ascending) => {
 export const memoryDb = {
   kind: 'memory',
 
+  async hasTable() {
+    return true;
+  },
+
   async insert(name, row) {
     const record = {
       id: randomUUID(),

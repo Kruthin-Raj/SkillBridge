@@ -191,6 +191,19 @@ export const api = {
     remove: (id) => request(`/api/announcements/${id}`, { method: 'DELETE' }),
   },
 
+  payments: {
+    config: () => request('/api/payments/config', { auth: false }),
+    payoutAccount: () => request('/api/payments/payout-account'),
+    savePayoutAccount: (details) => request('/api/payments/payout-account', { method: 'PUT', body: details }),
+    forListing: (id) => request(`/api/payments/listings/${id}`),
+    order: (id, phone) => request(`/api/payments/listings/${id}/order`, { method: 'POST', body: { phone } }),
+    release: (id) => request(`/api/payments/${id}/release`, { method: 'POST' }),
+    refund: (id) => request(`/api/payments/${id}/refund`, { method: 'POST' }),
+    dispute: (id, reason) => request(`/api/payments/${id}/dispute`, { method: 'POST', body: { reason } }),
+    all: () => request('/api/payments/admin/all'),
+    decide: (id, decision) => request(`/api/payments/admin/${id}/decide`, { method: 'POST', body: { decision } }),
+  },
+
   dashboard: {
     get: () => request('/api/dashboard'),
   },

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CircleCheckBig, EyeOff, Flag, Pencil, Repeat2, RotateCcw, Share2, Trash2, Users, Wallet } from 'lucide-react';
-import CampusSettlementCard from '../components/CampusSettlementCard';
 import ConfirmModal from '../components/ConfirmModal';
 import EditListingModal from '../components/EditListingModal';
 import ImageModal from '../components/ImageModal';
 import ParticipantCard from '../components/ParticipantCard';
 import ReportModal from '../components/ReportModal';
 import SaveButton from '../components/SaveButton';
+import TaskPayment from '../components/TaskPayment';
 import TaskProgress from '../components/TaskProgress';
 import WorkspaceChat from '../components/WorkspaceChat';
 import WorkspaceReview from '../components/WorkspaceReview';
@@ -561,7 +561,7 @@ export default function ListingDetail() {
         )}
 
         {isFreelance && isParticipant && (working || finished) && (
-          <CampusSettlementCard listing={listing} acceptedBid={acceptedBid} currentUser={user} isOwner={isOwner} freelancer={freelancerUser} onNotifyChat={(msg) => api.messages.send(listing.id, msg).catch(() => {})} />
+          <TaskPayment onChanged={load} listing={listing} acceptedBid={acceptedBid} currentUser={user} isOwner={isOwner} freelancer={freelancerUser} onNotifyChat={(msg) => api.messages.send(listing.id, msg).catch(() => {})} />
         )}
 
         {working || finished ? (

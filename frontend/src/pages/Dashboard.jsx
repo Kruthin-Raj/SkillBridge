@@ -237,7 +237,7 @@ export default function Dashboard() {
           ))}
 
         {tab === 'overview' && payments.length > 0 && (
-          <p className="mt-6 text-sm text-cw-text-3">Payments go directly between students. SkillBridge never holds your money.</p>
+          <p className="mt-6 text-sm text-cw-text-3">SkillBridge never holds your money and takes no cut of what you earn.</p>
         )}
       </div>
     </div>

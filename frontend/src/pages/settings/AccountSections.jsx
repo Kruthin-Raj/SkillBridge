@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { api } from '../../lib/api';
 import { downloadFile, formatDate } from '../../lib/format';
+import PayoutSetup from './PayoutSetup';
 import { Section, useSave } from './shared';
 
 export function PaymentsSection() {
@@ -28,7 +29,9 @@ export function PaymentsSection() {
   };
 
   return (
-    <Section title="Payments" text="Students pay you directly. SkillBridge does not hold money or take a fee.">
+    <div className="space-y-6">
+    <PayoutSetup />
+    <Section title="Direct payments" text="Other students can also pay you directly by UPI. SkillBridge cannot hold or refund that money.">
       <form onSubmit={submit} className="max-w-md space-y-4">
         <Field label="Your UPI ID" hint="Shown only to the person who has to pay you for a task.">
           <input className="field" value={upi} onChange={(e) => setUpi(e.target.value)} maxLength={80} pattern="\s*[\w.\-]+@[A-Za-z0-9.\-]+\s*" title="It looks like name@bank" placeholder="name@bank" autoComplete="off" autoCapitalize="none" spellCheck={false} />
@@ -36,6 +39,7 @@ export function PaymentsSection() {
         <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save UPI ID'}</button>
       </form>
     </Section>
+    </div>
   );
 }
 

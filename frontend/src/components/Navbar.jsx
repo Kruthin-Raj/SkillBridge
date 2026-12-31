@@ -137,7 +137,7 @@ export default function Navbar() {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-            <button type="button" onClick={toggleTheme} className="icon-btn" aria-label={isDark ? 'Use light mode' : 'Use dark mode'} title={isDark ? 'Light mode' : 'Dark mode'}>
+            <button type="button" onClick={toggleTheme} className={`icon-btn ${user ? '' : 'max-[359px]:hidden'}`} aria-label={isDark ? 'Use light mode' : 'Use dark mode'} title={isDark ? 'Light mode' : 'Dark mode'}>
               {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
             {user ? (

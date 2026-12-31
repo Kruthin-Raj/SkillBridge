@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronDown, ImagePlus, LifeBuoy, MessageSquareText, Plus, X
 import TicketChat from '../components/TicketChat';
 import { EmptyState, ErrorState, Field, ListSkeleton, PageHeading, StatusBadge, Tabs } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { usePaymentConfig } from '../hooks/usePaymentConfig';
 import { useToast } from '../context/ToastContext';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { api } from '../lib/api';
@@ -28,13 +29,22 @@ const CATEGORIES = [
 const FAQS = [
   ['Why do I need a college email address?', 'It keeps SkillBridge for students only. Everyone you meet here has confirmed an address from a college on our list.'],
   ['How does a skill swap work?', 'Create a swap with a skill you can teach and one you want to learn. When someone’s proposal is accepted, a private chat opens so you can agree on times.'],
-  ['Does SkillBridge take a fee?', 'No. You agree on a price and pay each other directly by UPI or in cash. SkillBridge never holds your money.'],
   ['What if someone does not deliver, or tries to cheat me?', 'Report them from their profile or the task page, or send us a ticket with screenshots. We can look at the task, warn the student or block the account.'],
   ['How do ratings work?', 'When a task, swap or team is finished, the people in it can review each other. Your profile shows the average.'],
   ['Who can see my posts and profile?', 'Signed-in students of your own college, and the SkillBridge team. Visitors only see example posts. If your college has several campuses, you only see students and posts from the campus you chose.'],
   ['I chose the wrong campus. Can I change it?', 'Not by yourself, so that campuses stay separate. Send us a ticket with your roll number and we will check it and move you.'],
   ['Who can see my UPI ID?', 'Only the person who has to pay you, once you are working on their task. It is never on your public profile.'],
   ['How do I post the same task again?', 'Open the old post, or find it under My posts on your dashboard, and choose Post again. The form is filled in for you.'],
+];
+
+const DIRECT_FAQS = [
+  ['Does SkillBridge take a fee?', 'No. You agree on a price and pay each other directly by UPI or in cash. SkillBridge never holds your money.'],
+];
+const onlineFaqs = (fee) => [
+  ['Does SkillBridge take a fee?', `The student who does the work gets the full price. ${fee ? `Paying online adds ${fee}%, shown before you pay.` : 'Paying online costs nothing extra.'} Paying each other directly is free.`],
+  ['Is it safe to pay online?', 'Cashfree, a licensed payment company, holds the money until you approve the work. If something is wrong, choose “Report a problem” on the task before the date shown there, and our team decides. SkillBridge itself never holds your money.'],
+  ['When do I get my money?', 'After the payer approves your work, usually on the next working day. If they do nothing, you are paid on the date shown on the task.'],
+  ['Why do you ask for my PAN?', 'Indian rules require it before a payment company may pay you. It goes straight to Cashfree and SkillBridge does not store it.'],
 ];
 
 function NewTicket({ onCreated }) {
@@ -168,6 +178,8 @@ function MyTickets({ openId, setOpenId, onNew }) {
 
 export default function Support() {
   const { user } = useAuth();
+  const payments = usePaymentConfig();
+  const faqs = [...(payments.enabled ? onlineFaqs(payments.fee_percent) : DIRECT_FAQS), ...FAQS];
   const [params, setParams] = useSearchParams();
   const [openId, setOpenId] = useState(null);
   const tab = ['new', 'tickets'].includes(params.get('tab')) ? params.get('tab') : 'answers';
@@ -190,7 +202,7 @@ export default function Support() {
       <div className="mt-6">
         {tab === 'answers' && (
           <div className="mx-auto max-w-3xl space-y-3">
-            {FAQS.map(([question, answer]) => (
+            {faqs.map(([question, answer]) => (
               <details key={question} className="card group !p-0">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 font-bold [&::-webkit-details-marker]:hidden">{question}<ChevronDown className="h-5 w-5 shrink-0 text-cw-text-3 transition group-open:rotate-180" aria-hidden="true" /></summary>
                 <p className="px-4 pb-4 text-sm leading-relaxed text-cw-text-2">{answer}</p>

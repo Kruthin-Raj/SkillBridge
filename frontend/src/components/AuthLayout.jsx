@@ -1,7 +1,7 @@
 import { BadgeCheck, HandCoins, Repeat2 } from 'lucide-react';
 
 const POINTS = [
-  [HandCoins, 'Earn from paid tasks, with no platform fee'],
+  [HandCoins, 'Earn from paid tasks and keep the full price'],
   [Repeat2, 'Swap skills with other students for free'],
   [BadgeCheck, 'Work only with verified college accounts'],
 ];

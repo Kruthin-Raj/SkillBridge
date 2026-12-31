@@ -54,6 +54,12 @@ const applyWhere = (query, where = {}) =>
 export const supabaseDb = {
   kind: 'supabase',
 
+  /** The methods below use memory when a table is missing. Money must not, so payments ask first. */
+  async hasTable(table) {
+    const { error } = await supabase.from(table).select('*').limit(1);
+    return !error;
+  },
+
   async insert(table, row) {
     try {
       const { data, error } = await supabase.from(table).insert(row).select().single();

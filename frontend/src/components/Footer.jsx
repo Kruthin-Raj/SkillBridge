@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useIsDesktop } from '../lib/isDesktop';
+import { BUSINESS } from '../lib/business';
 import Logo from './Logo';
 
 const COLUMNS = [
   { title: 'Explore', links: [['/browse?mode=freelance', 'Paid tasks'], ['/browse?mode=exchange', 'Skill swaps'], ['/browse?mode=team', 'Teams']] },
   { title: 'Your account', links: [['/dashboard', 'Dashboard'], ['/saved', 'Saved posts'], ['/profile', 'Settings']] },
-  { title: 'SkillBridge', links: [['/about', 'About'], ['/support', 'Help & support'], ['/privacy', 'Privacy']] },
+  { title: 'SkillBridge', links: [['/about', 'About'], ['/pricing', 'Services and prices'], ['/support', 'Help & support'], ['/contact', 'Contact us']] },
+  { title: 'Rules', links: [['/terms', 'Terms'], ['/refunds', 'Refunds'], ['/delivery', 'Delivery'], ['/privacy', 'Privacy']] },
 ];
 
 export default function Footer() {
@@ -13,7 +15,7 @@ export default function Footer() {
   return (
     <footer className="mt-16 bg-ink pb-24 text-white md:pb-0">
       <div className="halftone">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">
             <div className="flex items-center gap-2.5">
               <Logo size="sm" />
@@ -39,7 +41,7 @@ export default function Footer() {
             </nav>
           ))}
         </div>
-        <p className="border-t border-white/15 px-4 py-4 text-center text-xs text-white/70">© {new Date().getFullYear()} SkillBridge</p>
+        <p className="border-t border-white/15 px-4 py-4 text-center text-xs text-white/70">© {new Date().getFullYear()} SkillBridge{BUSINESS.name && `, run by ${BUSINESS.name}`}</p>
       </div>
     </footer>
   );

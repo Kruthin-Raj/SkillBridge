@@ -60,3 +60,11 @@ export const authIpFloodLimiter = createAuthLimiter({
   keyGenerator: (req) => ipKeyGenerator(req.ip || 'unknown'),
   message: 'Too many authentication requests from this network. Please try again in a few minutes.',
 });
+
+/** Stops a signed-in student from flooding the payment partner. Use after requireAuth. */
+export const paymentLimiter = createAuthLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (req) => req.user.id,
+  message: 'Too many payment requests. Please wait a few minutes and try again.',
+});
